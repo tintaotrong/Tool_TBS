@@ -3,6 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { Download, FileSpreadsheet, RotateCcw, ScanLine, Square } from 'lucide-react';
 import FileDrop from './FileDrop';
 import QueueList from './QueueList';
+import CameraButton from './CameraButton';
 import { countObjects } from '../services/geminiService';
 import { useFileQueue, QueueItem } from '../utils/useFileQueue';
 import { downloadMarkedImage, parsePoints, Point, prepareImage } from '../utils/counting';
@@ -102,6 +103,8 @@ const ObjectCounter: React.FC<{ lang: UILang }> = ({ lang }) => {
       </div>
 
       <div className="lg:col-span-4 space-y-3">
+        <CameraButton label={t.labels.takePhoto} onFiles={addAndCount} />
+
         <div className="card-premium rounded-2xl p-4 space-y-2">
           <label htmlFor="count-target" className="block text-xs font-black uppercase tracking-widest text-gray-500">{t.labels.countWhat}</label>
           <input

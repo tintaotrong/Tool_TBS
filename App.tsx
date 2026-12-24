@@ -308,7 +308,8 @@ const App: React.FC = () => {
 
       <footer className="pt-3 pb-24 lg:pb-3 border-t border-gray-100 dark:border-gray-800 bg-white/40 dark:bg-gray-900/40 backdrop-blur-sm text-center relative z-10">
         <p className="text-gray-400 dark:text-gray-500 text-[10px] font-bold uppercase tracking-widest">
-          © 2026 DATACENTER VPTX • ADVANCED AI SYSTEMS
+          © 2027 DATACENTER VPTX • ADVANCED AI SYSTEMS
+          <span className="block mt-1 normal-case">Tác giả: Tín Tào TBS</span>
         </p>
       </footer>
     </div>

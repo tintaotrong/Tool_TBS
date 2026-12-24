@@ -3,6 +3,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Check, Copy, Download, FileSpreadsheet, FileText, ScanLine, Square } from 'lucide-react';
 import FileDrop from './FileDrop';
 import QueueList from './QueueList';
+import CameraButton from './CameraButton';
 import DocumentView from './DocumentView';
 import { downloadExcel, parseBlocks, toHtml, toPlainText } from '../utils/documentBlocks';
 import { extractText } from '../services/geminiService';
@@ -128,6 +129,8 @@ const OcrScanner: React.FC<Props> = ({ lang, active }) => {
             </div>
           )}
         </div>
+
+        <CameraButton label={t.labels.takePhoto} onFiles={addAndScan} />
 
         {queue.items.length > 0 && (
           <>
