@@ -13,7 +13,9 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const PORT = Number(process.env.PORT) || 3000;
-const isProduction = process.env.NODE_ENV === 'production' || Boolean(process.env.K_SERVICE);
+const isProduction =
+  process.env.NODE_ENV === 'production' ||
+  (Boolean(process.env.K_SERVICE) && !String(process.env.K_SERVICE).startsWith('ais-dev-'));
 
 // Build server-side API key pool from environment variables (never exposed to client)
 function loadGeminiApiKeys(): string[] {

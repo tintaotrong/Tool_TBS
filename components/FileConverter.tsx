@@ -476,7 +476,7 @@ const FileConverter: React.FC<Props> = ({ lang }) => {
                           {statusBadge(item)}
                         </div>
                         {item.error && (
-                          <p className="text-[10px] text-red-600 dark:text-red-400 mt-1 line-clamp-2">{item.error}</p>
+                          <p className="text-[10px] text-red-600 dark:text-red-400 mt-1 break-words leading-relaxed">{item.error}</p>
                         )}
                       </div>
                     </button>

@@ -20,20 +20,43 @@ export interface SpeechResult {
   cached: boolean;
 }
 
+const isStaticHost = (): boolean => {
+  if (typeof window === 'undefined') return false;
+  const host = window.location.hostname.toLowerCase();
+  return host.endsWith('.github.io') || host.endsWith('.pages.dev') || host.endsWith('.netlify.app');
+};
+
+const getSessionExpiredMessage = (statusLabel: string): string =>
+  isStaticHost()
+    ? `Máy chủ API không hoạt động trên bản lưu trữ tĩnh (${statusLabel}). Vui lòng mở bản ứng dụng trên Cloud Run / AI Studio để sử dụng.`
+    : `Phiên xác thực hoặc cookie trình duyệt tạm thời bị hết hạn / chặn (${statusLabel}). Vui lòng tải lại trang (F5) hoặc nhấn "Mở trong tab mới" rồi thử lại.`;
+
 const parseJsonResponse = async (response: Response) => {
+  if (response.type === 'opaqueredirect' || (response.redirected && response.url.includes('__cookie_check'))) {
+    throw new Error(getSessionExpiredMessage('302'));
+  }
+
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
     if (response.status === 413 && !data?.error) {
       throw new Error('Dung lượng file gửi lên quá lớn (413). Vui lòng thử nén hoặc chia nhỏ file.');
     }
     if (response.status === 405 && !data?.error) {
-      throw new Error(
-        'Máy chủ API không hoạt động trên bản lưu trữ tĩnh (405). Nếu bạn đang mở trên GitHub Pages, hãy dùng đường dẫn ứng dụng trên Cloud Run / AI Studio hoặc xuất bản lại (Publish) bản mới nhất.'
-      );
+      throw new Error(getSessionExpiredMessage('405'));
     }
     throw new Error(data?.error || `Request failed (${response.status})`);
   }
   return data;
+};
+
+const postGeminiApi = async (url: string, body: Record<string, unknown>) => {
+  const response = await fetch(url, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  return parseJsonResponse(response);
 };
 
 export const transcribeAudio = async (
@@ -41,39 +64,24 @@ export const transcribeAudio = async (
   mimeType: string,
   options?: { prompt?: string; mode?: TranscribeMode; lang?: string; startOffsetSec?: number }
 ): Promise<string> => {
-  const response = await fetch('/api/gemini/transcribe', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      base64Audio,
-      mimeType,
-      prompt: options?.prompt,
-      mode: options?.mode || 'full',
-      lang: options?.lang || 'vi',
-      startOffsetSec: options?.startOffsetSec || 0,
-    }),
+  const data = await postGeminiApi('/api/gemini/transcribe', {
+    base64Audio,
+    mimeType,
+    prompt: options?.prompt,
+    mode: options?.mode || 'full',
+    lang: options?.lang || 'vi',
+    startOffsetSec: options?.startOffsetSec || 0,
   });
-  const data = await parseJsonResponse(response);
   return data.text || 'Không thể tạo bản chép lời.';
 };
 
 export const summarizeText = async (text: string, lang: string = 'vi'): Promise<string> => {
-  const response = await fetch('/api/gemini/summarize', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ text, lang }),
-  });
-  const data = await parseJsonResponse(response);
+  const data = await postGeminiApi('/api/gemini/summarize', { text, lang });
   return data.text || '';
 };
 
 export const generateSpeech = async (options: SpeechRequestOptions): Promise<SpeechResult> => {
-  const response = await fetch('/api/gemini/tts', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(options),
-  });
-  const data = await parseJsonResponse(response);
+  const data = await postGeminiApi('/api/gemini/tts', { ...options });
   if (!data.audioBase64) {
     throw new Error('Không nhận được dữ liệu âm thanh.');
   }
@@ -92,11 +100,11 @@ export const analyzeDocument = async (
   targetFormat: 'word' | 'excel' | 'ppt',
   lang: string = 'vi'
 ): Promise<string> => {
-  const response = await fetch('/api/gemini/analyze-document', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ base64Data, mimeType, targetFormat, lang }),
+  const data = await postGeminiApi('/api/gemini/analyze-document', {
+    base64Data,
+    mimeType,
+    targetFormat,
+    lang,
   });
-  const data = await parseJsonResponse(response);
   return data.text || '';
 };
