@@ -3,7 +3,8 @@ export enum AppTab {
   AudioToText = 'stt',
   TextToAudio = 'tts',
   ScreenRecord = 'screen',
-  Converter = 'converter'
+  Converter = 'converter',
+  Ocr = 'ocr'
 }
 
 export type UILang = 'vi' | 'en' | 'id';
@@ -36,7 +37,8 @@ export const TRANSLATIONS: Record<UILang, UIContent> = {
       stt: "Chuyển Âm thanh",
       tts: "Đọc Văn bản",
       screen: "Quay Màn hình",
-      converter: "Chuyển đổi File"
+      converter: "Chuyển đổi File",
+      ocr: "Quét OCR"
     },
     labels: {
       heroTitle_stt: "Trợ lý Chuyển đổi Âm thanh AI",
@@ -45,6 +47,12 @@ export const TRANSLATIONS: Record<UILang, UIContent> = {
       heroDesc_tts: "Tạo giọng đọc chuyên nghiệp, truyền cảm từ văn bản phục vụ báo cáo, thuyết trình và sáng tạo nội dung.",
       heroTitle_screen: "Ghi hình Cuộc họp thông minh",
       heroDesc_screen: "Ghi lại màn hình và tự động trích xuất nội dung thảo luận thành biên bản họp chi tiết.",
+      heroTitle_ocr: "Quét & Nhận dạng Chữ AI",
+      heroDesc_ocr: "Đưa ảnh hoặc PDF vào khung quét, AI đọc và trả về văn bản trong giây lát.",
+      ocrDrop: "Thả ảnh hoặc PDF vào khung quét",
+      ocrPaste: "hoặc nhấn Ctrl+V để dán ảnh chụp màn hình",
+      ocrResult: "Văn bản nhận dạng",
+      ocrPlaceholder: "Chữ đọc được từ ảnh hoặc PDF sẽ hiện ở đây...",
       heroTitle_converter: "Bộ xử lý Tài liệu Đa năng",
       heroDesc_converter: "Trích xuất và chuyển đổi PDF, hình ảnh sang Word/Excel giữ nguyên cấu trúc bảng biểu.",
       langSwitcher: "Ngôn ngữ",
@@ -110,7 +118,8 @@ export const TRANSLATIONS: Record<UILang, UIContent> = {
       stt: "Audio to Text",
       tts: "Text to Speech",
       screen: "Screen Record",
-      converter: "File Converter"
+      converter: "File Converter",
+      ocr: "OCR Scan"
     },
     labels: {
       heroTitle_stt: "AI Speech-to-Text Assistant",
@@ -119,6 +128,12 @@ export const TRANSLATIONS: Record<UILang, UIContent> = {
       heroDesc_tts: "Create professional and expressive voiceovers for reports, presentations, and content creation.",
       heroTitle_screen: "Smart Meeting Recorder",
       heroDesc_screen: "Record your screen and automatically extract discussion points into detailed meeting minutes.",
+      heroTitle_ocr: "AI Text Scanner",
+      heroDesc_ocr: "Drop an image or PDF into the scan frame and get its text in seconds.",
+      ocrDrop: "Drop an image or PDF into the frame",
+      ocrPaste: "or press Ctrl+V to paste a screenshot",
+      ocrResult: "Recognized text",
+      ocrPlaceholder: "Text read from the image or PDF appears here...",
       heroTitle_converter: "Versatile Document Processor",
       heroDesc_converter: "Extract and convert PDF or images to Word/Excel while preserving table structures.",
       langSwitcher: "Language",
@@ -184,7 +199,8 @@ export const TRANSLATIONS: Record<UILang, UIContent> = {
       stt: "Suara ke Teks",
       tts: "Teks ke Suara",
       screen: "Rekam Layar",
-      converter: "Konverter File"
+      converter: "Konverter File",
+      ocr: "Pindai OCR"
     },
     labels: {
       heroTitle_stt: "Asisten Suara ke Teks AI",
@@ -193,6 +209,12 @@ export const TRANSLATIONS: Record<UILang, UIContent> = {
       heroDesc_tts: "Buat sulih suara profesional dan ekspresif untuk laporan, presentasi, dan pembuatan konten.",
       heroTitle_screen: "Perekam Rapat Cerdas",
       heroDesc_screen: "Rekam layar Anda dan secara otomatis mengekstrak poin diskusi menjadi risalah rapat yang mendetail.",
+      heroTitle_ocr: "Pemindai Teks AI",
+      heroDesc_ocr: "Masukkan gambar atau PDF ke bingkai pindai dan dapatkan teksnya dalam hitungan detik.",
+      ocrDrop: "Letakkan gambar atau PDF di bingkai",
+      ocrPaste: "atau tekan Ctrl+V untuk menempel tangkapan layar",
+      ocrResult: "Teks yang dikenali",
+      ocrPlaceholder: "Teks dari gambar atau PDF akan muncul di sini...",
       heroTitle_converter: "Prosesor Dokumen Serbaguna",
       heroDesc_converter: "Ekstrak dan ubah PDF atau gambar ke Word/Excel dengan tetap menjaga struktur tabel.",
       langSwitcher: "Bahasa",

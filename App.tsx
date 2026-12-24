@@ -1,10 +1,11 @@
 
 import React, { useState, useEffect } from 'react';
-import { Mic, Volume2, MonitorPlay, FileInput, Sparkles, Globe, ChevronDown, Key, Settings, Moon, Sun, Palette, Image as ImageIcon } from 'lucide-react';
+import { Mic, Volume2, MonitorPlay, FileInput, Sparkles, Globe, ChevronDown, Key, Settings, Moon, Sun, Palette, Image as ImageIcon, ScanLine } from 'lucide-react';
 import AudioToText from './components/AudioToText';
 import TextToAudio from './components/TextToAudio';
 import ScreenRecorder from './components/ScreenRecorder';
 import FileConverter from './components/FileConverter';
+import OcrScanner from './components/OcrScanner';
 import { AppTab, UILang, TRANSLATIONS, ThemeColor, ThemeMode, BackgroundType } from './types';
 
 const THEME_COLORS: Record<ThemeColor, { primary: string; rgb: string; shades: string[] }> = {
@@ -95,6 +96,7 @@ const App: React.FC = () => {
               { id: AppTab.TextToAudio, icon: <Volume2 size={18} />, label: t.tabs.tts },
               { id: AppTab.ScreenRecord, icon: <MonitorPlay size={18} />, label: t.tabs.screen },
               { id: AppTab.Converter, icon: <FileInput size={18} />, label: t.tabs.converter },
+              { id: AppTab.Ocr, icon: <ScanLine size={18} />, label: t.tabs.ocr },
             ].map(item => (
               <button
                 key={item.id}
@@ -267,6 +269,7 @@ const App: React.FC = () => {
             { id: AppTab.TextToAudio, icon: <Volume2 size={26} /> },
             { id: AppTab.ScreenRecord, icon: <MonitorPlay size={26} /> },
             { id: AppTab.Converter, icon: <FileInput size={26} /> },
+            { id: AppTab.Ocr, icon: <ScanLine size={26} /> },
           ].map(item => (
             <button 
               key={item.id} 
@@ -302,6 +305,7 @@ const App: React.FC = () => {
           <div hidden={activeTab !== AppTab.TextToAudio}><TextToAudio lang={lang} /></div>
           <div hidden={activeTab !== AppTab.ScreenRecord}><ScreenRecorder lang={lang} /></div>
           <div hidden={activeTab !== AppTab.Converter}><FileConverter lang={lang} /></div>
+          <div hidden={activeTab !== AppTab.Ocr}><OcrScanner lang={lang} active={activeTab === AppTab.Ocr} /></div>
         </div>
       </main>
 
