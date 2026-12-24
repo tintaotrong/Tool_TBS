@@ -5,7 +5,7 @@ import AudioToText from './components/AudioToText';
 import TextToAudio from './components/TextToAudio';
 import ScreenRecorder from './components/ScreenRecorder';
 import FileConverter from './components/FileConverter';
-import OcrScanner from './components/OcrScanner';
+import ScanTab from './components/ScanTab';
 import { AppTab, UILang, TRANSLATIONS, ThemeColor, ThemeMode, BackgroundType } from './types';
 
 const THEME_COLORS: Record<ThemeColor, { primary: string; rgb: string; shades: string[] }> = {
@@ -302,7 +302,7 @@ const App: React.FC = () => {
           <div hidden={activeTab !== AppTab.TextToAudio}><TextToAudio lang={lang} /></div>
           <div hidden={activeTab !== AppTab.ScreenRecord}><ScreenRecorder lang={lang} /></div>
           <div hidden={activeTab !== AppTab.Converter}><FileConverter lang={lang} /></div>
-          <div hidden={activeTab !== AppTab.Ocr}><OcrScanner lang={lang} active={activeTab === AppTab.Ocr} /></div>
+          <div hidden={activeTab !== AppTab.Ocr}><ScanTab lang={lang} active={activeTab === AppTab.Ocr} /></div>
         </div>
       </main>
 
