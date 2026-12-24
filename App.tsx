@@ -101,7 +101,7 @@ const App: React.FC = () => {
               <button
                 key={item.id}
                 onClick={() => setActiveTab(item.id)}
-                className={`px-6 h-11 rounded-xl text-sm font-bold transition-all duration-300 flex items-center gap-2.5 ${
+                className={`px-3 2xl:px-5 h-11 rounded-xl text-sm font-bold whitespace-nowrap transition-all duration-300 flex items-center gap-2 ${
                   activeTab === item.id 
                     ? 'bg-primary-900 text-white shadow-lg shadow-primary-900/10 scale-105' 
                     : 'text-gray-500 hover:text-primary-700 hover:bg-white/60 dark:hover:bg-gray-700/60'
