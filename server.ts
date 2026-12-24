@@ -15,26 +15,78 @@ const __dirname = path.dirname(__filename);
 const PORT = Number(process.env.PORT) || 3000;
 const isProduction = process.env.NODE_ENV === 'production' || Boolean(process.env.K_SERVICE);
 
-// Shared Gemini client for general text/multimodal tasks (gemini-helium)
-const ai = new GoogleGenAI({
-  apiKey: process.env.GEMINI_API_KEY,
-  httpOptions: {
-    headers: {
-      'User-Agent': 'aistudio-build',
-    },
-  },
-});
+// Build server-side API key pool from environment variables (never exposed to client)
+function loadGeminiApiKeys(): string[] {
+  const candidates: string[] = [];
 
-// Dedicated v1beta client for speech & audio models (gemini-3.5-transcribe, gemini-3.8-*-tts)
-const audioAi = new GoogleGenAI({
-  apiKey: process.env.GEMINI_API_KEY,
-  apiVersion: 'v1beta',
-  httpOptions: {
-    headers: {
-      'User-Agent': 'aistudio-build',
+  if (process.env.GEMINI_API_KEY) {
+    candidates.push(process.env.GEMINI_API_KEY);
+  }
+
+  const backupEnvNames = Object.keys(process.env)
+    .filter((k) => k.startsWith('GEMINI_API_KEY_BACKUP'))
+    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+
+  for (const name of backupEnvNames) {
+    if (process.env[name]) {
+      candidates.push(process.env[name] as string);
+    }
+  }
+
+  if (process.env.GEMINI_API_KEYS) {
+    const splitKeys = process.env.GEMINI_API_KEYS.split(/[,;\n\r]+/);
+    candidates.push(...splitKeys);
+  }
+
+  const seen = new Set<string>();
+  const uniqueKeys: string[] = [];
+  for (const raw of candidates) {
+    const trimmed = raw.trim();
+    if (trimmed && !seen.has(trimmed)) {
+      seen.add(trimmed);
+      uniqueKeys.push(trimmed);
+    }
+  }
+  return uniqueKeys;
+}
+
+const GEMINI_API_KEYS = loadGeminiApiKeys();
+const keyIds = GEMINI_API_KEYS.map((k) => crypto.createHash('sha256').update(k).digest('hex').slice(0, 12));
+const keyCooldownUntil = new Map<string, number>();
+
+const clientPool = GEMINI_API_KEYS.map((apiKey, idx) => ({
+  id: keyIds[idx],
+  ai: new GoogleGenAI({
+    apiKey,
+    httpOptions: {
+      headers: {
+        'User-Agent': 'aistudio-build',
+      },
     },
-  },
-});
+  }),
+  audioAi: new GoogleGenAI({
+    apiKey,
+    apiVersion: 'v1beta',
+    httpOptions: {
+      headers: {
+        'User-Agent': 'aistudio-build',
+      },
+    },
+  }),
+}));
+
+function hasConfiguredApiKey(): boolean {
+  return clientPool.length > 0;
+}
+
+function getOrderedClients() {
+  const now = Date.now();
+  const ready = clientPool.filter((entry) => (keyCooldownUntil.get(entry.id) || 0) <= now);
+  const cooling = clientPool
+    .filter((entry) => (keyCooldownUntil.get(entry.id) || 0) > now)
+    .sort((a, b) => (keyCooldownUntil.get(a.id) || 0) - (keyCooldownUntil.get(b.id) || 0));
+  return [...ready, ...cooling];
+}
 
 // Simple bounded in-memory TTS cache to avoid duplicate API calls for identical inputs
 const TTS_CACHE_LIMIT = 40;
@@ -57,9 +109,35 @@ function getErrorStatus(err: unknown): number | undefined {
   return e.status ?? e.statusCode ?? e.code;
 }
 
-function isRetryableError(err: unknown): boolean {
+function isKeyFailoverError(err: unknown): boolean {
   const status = getErrorStatus(err);
-  if (status === 429 || status === 500 || status === 502 || status === 503 || status === 504) {
+  const message = err instanceof Error ? err.message.toLowerCase() : String(err).toLowerCase();
+  if (status === 429 || status === 403) return true;
+  if (status === 400 && (message.includes('api_key_invalid') || message.includes('api key'))) return true;
+  return (
+    message.includes('resource_exhausted') ||
+    message.includes('quota') ||
+    message.includes('rate limit') ||
+    message.includes('api_key_invalid') ||
+    message.includes('permission_denied')
+  );
+}
+
+function getFailoverCooldownMs(err: unknown): number {
+  const status = getErrorStatus(err);
+  const message = err instanceof Error ? err.message.toLowerCase() : String(err).toLowerCase();
+  if (status === 403 || message.includes('api_key_invalid') || message.includes('permission_denied')) {
+    return 10 * 60 * 1000;
+  }
+  if (message.includes('quota') || message.includes('resource_exhausted')) {
+    return 5 * 60 * 1000;
+  }
+  return 60 * 1000;
+}
+
+function isRetryableTransientError(err: unknown): boolean {
+  const status = getErrorStatus(err);
+  if (status === 500 || status === 502 || status === 503 || status === 504) {
     return true;
   }
   const message = err instanceof Error ? err.message.toLowerCase() : String(err).toLowerCase();
@@ -68,8 +146,7 @@ function isRetryableError(err: unknown): boolean {
     message.includes('unavailable') ||
     message.includes('overloaded') ||
     message.includes('timeout') ||
-    message.includes('temporarily') ||
-    message.includes('rate limit')
+    message.includes('temporarily')
   );
 }
 
@@ -80,11 +157,40 @@ async function withRetry<T>(fn: () => Promise<T>, maxAttempts = 3): Promise<T> {
       return await fn();
     } catch (err) {
       lastError = err;
-      if (attempt === maxAttempts || !isRetryableError(err)) {
+      if (attempt === maxAttempts || !isRetryableTransientError(err)) {
         throw err;
       }
       const delayMs = Math.min(800 * Math.pow(2, attempt - 1), 4000);
       await new Promise((resolve) => setTimeout(resolve, delayMs));
+    }
+  }
+  throw lastError;
+}
+
+async function runWithKeyFailover<T>(
+  fn: (entry: (typeof clientPool)[number]) => Promise<T>
+): Promise<T> {
+  const ordered = getOrderedClients();
+  if (ordered.length === 0) {
+    const err = new Error('Chưa cấu hình GEMINI_API_KEY trong Settings > Secrets.') as Error & { status?: number };
+    err.status = 400;
+    throw err;
+  }
+
+  let lastError: unknown;
+  for (let i = 0; i < ordered.length; i++) {
+    const entry = ordered[i];
+    try {
+      return await withRetry(() => fn(entry), 3);
+    } catch (err) {
+      lastError = err;
+      if (isKeyFailoverError(err)) {
+        keyCooldownUntil.set(entry.id, Date.now() + getFailoverCooldownMs(err));
+        if (i < ordered.length - 1) {
+          continue;
+        }
+      }
+      throw err;
     }
   }
   throw lastError;
@@ -104,7 +210,10 @@ function formatApiError(err: unknown): { status: number; message: string } {
   if (status === 429 || lower.includes('resource_exhausted') || lower.includes('quota')) {
     return {
       status: 429,
-      message: 'Đã chạm giới hạn lượt gọi API tạm thời (429). Bạn có thể chuyển sang giọng Trình duyệt miễn phí hoặc nâng cấp gói API trong Settings > Secrets.',
+      message:
+        clientPool.length > 1
+          ? `Tất cả ${clientPool.length} API Key đã chạm giới hạn lượt gọi (429). Bạn có thể bổ sung thêm key dự phòng (GEMINI_API_KEY_BACKUP hoặc GEMINI_API_KEYS) trong Settings > Secrets, hoặc dùng giọng Trình duyệt miễn phí.`
+          : 'Đã chạm giới hạn lượt gọi API tạm thời (429). Bạn có thể thêm key dự phòng (GEMINI_API_KEY_BACKUP hoặc GEMINI_API_KEYS) trong Settings > Secrets để tự động chuyển khi hết hạn mức, hoặc chuyển sang giọng Trình duyệt miễn phí.',
     };
   }
   if (status === 400 && (lower.includes('api_key_invalid') || lower.includes('api key'))) {
@@ -193,7 +302,7 @@ async function startServer() {
         res.status(400).json({ error: 'Thiếu dữ liệu âm thanh.' });
         return;
       }
-      if (!process.env.GEMINI_API_KEY) {
+      if (!hasConfiguredApiKey()) {
         res.status(400).json({ error: 'Chưa cấu hình GEMINI_API_KEY trong Settings > Secrets.' });
         return;
       }
@@ -217,7 +326,7 @@ async function startServer() {
       const normalizedMime = typeof mimeType === 'string' && mimeType.trim() ? mimeType.trim() : 'audio/webm';
       const isVideo = normalizedMime.startsWith('video/');
 
-      const interaction = await withRetry(() =>
+      const interaction = await runWithKeyFailover(({ audioAi }) =>
         audioAi.interactions.create({
           model: 'gemini-3.5-transcribe',
           input: [
@@ -249,13 +358,13 @@ async function startServer() {
         res.status(400).json({ error: 'Vui lòng cung cấp nội dung văn bản.' });
         return;
       }
-      if (!process.env.GEMINI_API_KEY) {
+      if (!hasConfiguredApiKey()) {
         res.status(400).json({ error: 'Chưa cấu hình GEMINI_API_KEY trong Settings > Secrets.' });
         return;
       }
 
       const langName = lang === 'en' ? 'English' : lang === 'id' ? 'Indonesian' : 'Vietnamese';
-      const interaction = await withRetry(() =>
+      const interaction = await runWithKeyFailover(({ ai }) =>
         ai.interactions.create({
           model: 'gemini-helium',
           system_instruction: `You are an executive assistant. Write crisp, well-structured meeting minutes in ${langName} using clean Markdown headings and bullet lists. Include: Overview, Key Points, Decisions, and Action Items (with owner/deadline if mentioned).`,
@@ -289,7 +398,7 @@ async function startServer() {
         res.status(400).json({ error: 'Vui lòng nhập nội dung văn bản.' });
         return;
       }
-      if (!process.env.GEMINI_API_KEY) {
+      if (!hasConfiguredApiKey()) {
         res.status(400).json({ error: 'Chưa cấu hình GEMINI_API_KEY trong Settings > Secrets.' });
         return;
       }
@@ -345,7 +454,7 @@ async function startServer() {
           });
         }
 
-        const interaction = await withRetry(() =>
+        const interaction = await runWithKeyFailover(({ audioAi }) =>
           audioAi.interactions.create({
             model: 'gemini-3.8-flash-tts',
             input: inputBlocks,
@@ -390,7 +499,7 @@ async function startServer() {
           ]
         : trimmedText;
 
-      const interaction = await withRetry(() =>
+      const interaction = await runWithKeyFailover(({ audioAi }) =>
         audioAi.interactions.create({
           model,
           input: singleInput,
@@ -433,7 +542,7 @@ async function startServer() {
         res.status(400).json({ error: 'Thiếu dữ liệu tài liệu.' });
         return;
       }
-      if (!process.env.GEMINI_API_KEY) {
+      if (!hasConfiguredApiKey()) {
         res.status(400).json({ error: 'Chưa cấu hình GEMINI_API_KEY trong Settings > Secrets.' });
         return;
       }
@@ -448,7 +557,7 @@ async function startServer() {
           ? `Recreate this document faithfully as clean semantic HTML (h1, h2, p, ul, ol, table) preserving layout, tables, and wording suitable for Word.`
           : `Create a clear, structured PowerPoint slide outline in ${langName} based on this document, formatted in clean Markdown with one section per slide (## Slide 1: ...).`;
 
-      const interaction = await withRetry(() =>
+      const interaction = await runWithKeyFailover(({ ai }) =>
         ai.interactions.create({
           model: 'gemini-helium',
           input: [
