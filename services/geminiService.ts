@@ -132,7 +132,7 @@ export const analyzeDocument = async (file: Blob, targetFormat: 'word' | 'excel'
   return { ...result, text: result.text.replace(/```html/g, "").replace(/```/g, "") };
 };
 export const extractText = (file: Blob, options: ProcessOptions = {}): Promise<ProcessResult> =>
-  processFile(file, resolveMimeType(file), 'Trích xuất toàn bộ chữ trong tài liệu này, giữ nguyên ngôn ngữ, thứ tự đọc và xuống dòng. Bảng thì ngăn cột bằng ký tự tab. Chỉ trả về nội dung đọc được, không thêm lời dẫn, không dùng markdown.', options);
+  processFile(file, resolveMimeType(file), 'Trích xuất toàn bộ chữ trong tài liệu này, giữ nguyên ngôn ngữ, thứ tự đọc và xuống dòng. Mọi bảng phải viết dạng bảng Markdown (các cột ngăn bằng ký tự |), giữ đúng số cột và để trống ô không có dữ liệu, kể cả dòng tổng cộng. Phần ngoài bảng viết chữ thường, không dùng ký hiệu markdown khác. Chỉ trả về nội dung đọc được, không thêm lời dẫn.', options);
 
 // Fixed: Added missing fetchNewsFeed implementation using Search Grounding and improved JSON extraction.
 export const fetchNewsFeed = async (): Promise<any> => {

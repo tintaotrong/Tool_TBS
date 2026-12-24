@@ -1,8 +1,10 @@
 
-import React, { useEffect, useState } from 'react';
-import { Check, Copy, Download, FileText, ScanLine, Square } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Check, Copy, Download, FileSpreadsheet, FileText, ScanLine, Square } from 'lucide-react';
 import FileDrop from './FileDrop';
 import QueueList from './QueueList';
+import DocumentView from './DocumentView';
+import { downloadExcel, parseBlocks, toHtml, toPlainText } from '../utils/documentBlocks';
 import { extractText } from '../services/geminiService';
 import { useFileQueue, QueueItem } from '../utils/useFileQueue';
 import { baseName, downloadFile, escapeHtml, wrapOfficeHtml } from '../utils/download';
@@ -22,6 +24,7 @@ const OcrScanner: React.FC<Props> = ({ lang, active }) => {
   const [selectedId, setSelectedId] = useState<number | undefined>();
   const [previewUrl, setPreviewUrl] = useState<string>('');
   const [copied, setCopied] = useState(false);
+  const [view, setView] = useState<'layout' | 'text'>('layout');
   const queue = useFileQueue(extractText);
 
   const t = TRANSLATIONS[lang];
@@ -31,6 +34,7 @@ const OcrScanner: React.FC<Props> = ({ lang, active }) => {
     queue.items[queue.items.length - 1];
   const scanning = !!selected && ['uploading', 'processing', 'retrying'].includes(selected.status);
   const text = selected?.text ?? '';
+  const blocks = useMemo(() => parseBlocks(text), [text]);
   const done = queue.items.filter(i => i.status === 'done');
   const hasWaiting = queue.items.some(i => i.status === 'waiting');
   const file = selected?.file;
@@ -62,8 +66,17 @@ const OcrScanner: React.FC<Props> = ({ lang, active }) => {
     return () => window.removeEventListener('paste', onPaste);
   });
 
-  const copy = () => {
-    navigator.clipboard.writeText(text);
+  // Both formats on the clipboard, so pasting into Excel or Word keeps the table
+  const copy = async () => {
+    const plain = toPlainText(blocks);
+    try {
+      await navigator.clipboard.write([new ClipboardItem({
+        'text/plain': new Blob([plain], { type: 'text/plain' }),
+        'text/html': new Blob([toHtml(blocks)], { type: 'text/html' }),
+      })]);
+    } catch {
+      await navigator.clipboard.writeText(plain);
+    }
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
@@ -71,9 +84,12 @@ const OcrScanner: React.FC<Props> = ({ lang, active }) => {
   const toWord = (name: string, list: QueueItem[]) =>
     downloadFile(
       `${name}.doc`,
-      wrapOfficeHtml(list.map(i => `<h2>${escapeHtml(i.file.name)}</h2><pre style="white-space:pre-wrap">${escapeHtml(i.text)}</pre>`).join('')),
+      wrapOfficeHtml(list.map(i => `<h2>${escapeHtml(i.file.name)}</h2>${toHtml(parseBlocks(i.text))}`).join('')),
       'application/msword',
     );
+
+  const toExcel = (name: string, list: QueueItem[]) =>
+    downloadExcel(name, list.map(i => ({ name: baseName(i.file.name), blocks: parseBlocks(i.text) })));
 
   return (
     <div className="max-w-screen-xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-4 items-start animate-fade-in">
@@ -123,7 +139,7 @@ const OcrScanner: React.FC<Props> = ({ lang, active }) => {
               labels={t.labels}
               selectedId={selected?.id}
               onSelect={setSelectedId}
-              onDownload={item => downloadFile(`${baseName(item.file.name)}.txt`, item.text, 'text/plain')}
+              onDownload={item => toExcel(baseName(item.file.name), [item])}
               onRetry={id => { setSelectedId(id); queue.retry(id); }}
               onRemove={queue.remove}
             />
@@ -145,27 +161,45 @@ const OcrScanner: React.FC<Props> = ({ lang, active }) => {
         <div className="px-6 py-4 border-b border-gray-200 dark:border-gray-700 flex flex-wrap justify-between items-center gap-3">
           <h3 className="font-black uppercase tracking-widest text-xs text-gray-900 dark:text-white">{t.labels.ocrResult}</h3>
           {text && selected && (
-            <div className="flex gap-2 text-xs font-black text-primary-900 dark:text-primary-400">
+            <div className="flex flex-wrap gap-2 text-xs font-black text-primary-900 dark:text-primary-400">
               <button onClick={copy} className="px-3 py-2 rounded-xl border border-primary-200 dark:border-primary-800 flex items-center gap-2">
                 {copied ? <Check size={14} /> : <Copy size={14} />} {copied ? 'COPIED' : t.labels.copyBtn.toUpperCase()}
+              </button>
+              <button onClick={() => toExcel(baseName(selected.file.name), [selected])} className="px-3 py-2 rounded-xl border border-primary-200 dark:border-primary-800 flex items-center gap-2 bg-primary-900 text-white dark:text-white">
+                <FileSpreadsheet size={14} /> EXCEL
               </button>
               <button onClick={() => toWord(baseName(selected.file.name), [selected])} className="px-3 py-2 rounded-xl border border-primary-200 dark:border-primary-800 flex items-center gap-2">
                 <Download size={14} /> WORD
               </button>
-              {done.length > 1 && (
-                <button onClick={() => toWord('ocr-tat-ca', done)} className="px-3 py-2 rounded-xl border border-primary-200 dark:border-primary-800">
-                  {t.labels.downloadAll}
-                </button>
-              )}
             </div>
           )}
         </div>
-        <textarea
-          readOnly
-          value={text}
-          placeholder={t.labels.ocrPlaceholder}
-          className="flex-grow w-full p-6 border-0 focus:ring-0 resize-none bg-transparent font-mono text-sm leading-relaxed text-gray-800 dark:text-gray-200 custom-scrollbar"
-        />
+        <div className="px-5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs font-bold border-b border-gray-100 dark:border-gray-800">
+          <div className="flex p-1 rounded-xl bg-gray-100 dark:bg-gray-800">
+            {(['layout', 'text'] as const).map(mode => (
+              <button key={mode} onClick={() => setView(mode)} className={`px-3 py-1.5 rounded-lg ${view === mode ? 'bg-white dark:bg-gray-700 shadow-sm text-primary-900 dark:text-white' : 'text-gray-500'}`}>
+                {mode === 'layout' ? t.labels.viewTable : t.labels.viewText}
+              </button>
+            ))}
+          </div>
+          {done.length > 1 && (
+            <div className="flex gap-3 text-primary-900 dark:text-primary-400">
+              <span className="text-gray-500">{t.labels.downloadAll}:</span>
+              <button onClick={() => toExcel('ocr-tat-ca', done)} className="underline">Excel</button>
+              <button onClick={() => toWord('ocr-tat-ca', done)} className="underline">Word</button>
+            </div>
+          )}
+        </div>
+        {view === 'layout' && text ? (
+          <DocumentView blocks={blocks} />
+        ) : (
+          <textarea
+            readOnly
+            value={text ? toPlainText(blocks) : ''}
+            placeholder={t.labels.ocrPlaceholder}
+            className="flex-grow w-full p-5 border-0 focus:ring-0 resize-none bg-transparent font-mono text-sm leading-relaxed text-gray-800 dark:text-gray-200 custom-scrollbar"
+          />
+        )}
       </div>
     </div>
   );
