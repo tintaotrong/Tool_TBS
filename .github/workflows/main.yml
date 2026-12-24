@@ -26,9 +26,11 @@ jobs:
           node-version: "20"
       - name: Install dependencies
         run: npm install
-      # No API key here on purpose: anything passed to the build ends up in the public bundle
+      # Default key for visitors; it ends up readable in the public bundle
       - name: Build
         run: npm run build
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
