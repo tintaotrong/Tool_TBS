@@ -1,6 +1,6 @@
 
 import React, { useState, useEffect } from 'react';
-import { Mic, Volume2, MonitorPlay, FileInput, Sparkles, Globe, ChevronDown, Key, Settings, Moon, Sun, Palette, Image as ImageIcon, ScanLine } from 'lucide-react';
+import { Mic, Volume2, MonitorPlay, FileInput, Globe, ChevronDown, Key, Settings, Moon, Sun, Palette, Image as ImageIcon, ScanLine } from 'lucide-react';
 import AudioToText from './components/AudioToText';
 import TextToAudio from './components/TextToAudio';
 import ScreenRecorder from './components/ScreenRecorder';
@@ -76,21 +76,21 @@ const App: React.FC = () => {
 
       {/* Top Navigation */}
       <nav className="sticky top-0 z-50 mica border-b border-gray-200 dark:border-gray-800">
-        <div className="max-w-screen-2xl mx-auto px-8 h-20 flex items-center justify-between">
+        <div className="max-w-screen-2xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2">
           
-          <div className="flex items-center gap-5">
+          <div className="flex items-center gap-3 min-w-0">
             <img 
               src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQ6xx_-xxD3VLmS5XLZZFmOwh5k2_1MJJVhCw&s" 
               alt="VPTX Logo" 
-              className="w-14 h-14 object-contain rounded-xl shadow-sm border border-white/50 dark:border-white/10"
+              className="w-10 h-10 shrink-0 object-contain rounded-xl shadow-sm border border-white/50 dark:border-white/10"
             />
-            <div className="flex flex-col">
-              <span className="text-xl font-black tracking-tighter text-primary-900 leading-tight dark:text-primary-400">{t.title}</span>
-              <span className="text-[11px] font-bold text-primary-600 tracking-widest mt-1 opacity-90 dark:text-primary-500">{t.subtitle}</span>
+            <div className="hidden sm:flex lg:hidden xl:flex flex-col min-w-0">
+              <span className="text-base font-black tracking-tight whitespace-nowrap text-primary-900 leading-tight dark:text-primary-400">{t.title}</span>
+              <span className="text-[10px] font-bold text-primary-600 tracking-wider whitespace-nowrap opacity-90 dark:text-primary-500">{t.subtitle}</span>
             </div>
           </div>
 
-          <div className="hidden lg:flex items-center gap-1.5 p-1 bg-gray-200/40 dark:bg-gray-800/40 rounded-2xl">
+          <div className="hidden lg:flex items-center gap-1 p-1 bg-gray-200/40 dark:bg-gray-800/40 rounded-2xl">
             {[
               { id: AppTab.AudioToText, icon: <Mic size={18} />, label: t.tabs.stt },
               { id: AppTab.TextToAudio, icon: <Volume2 size={18} />, label: t.tabs.tts },
@@ -101,9 +101,9 @@ const App: React.FC = () => {
               <button
                 key={item.id}
                 onClick={() => setActiveTab(item.id)}
-                className={`px-3 2xl:px-5 h-11 rounded-xl text-sm font-bold whitespace-nowrap transition-all duration-300 flex items-center gap-2 ${
+                className={`px-3 h-10 rounded-xl text-sm font-bold whitespace-nowrap transition-all duration-300 flex items-center gap-2 ${
                   activeTab === item.id 
-                    ? 'bg-primary-900 text-white shadow-lg shadow-primary-900/10 scale-105' 
+                    ? 'bg-primary-900 text-white shadow-md' 
                     : 'text-gray-500 hover:text-primary-700 hover:bg-white/60 dark:hover:bg-gray-700/60'
                 }`}
               >
@@ -113,12 +113,13 @@ const App: React.FC = () => {
             ))}
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 shrink-0">
             {/* Settings Button */}
             <div className="relative">
               <button 
                 onClick={() => setShowSettings(!showSettings)}
-                className="p-2.5 rounded-2xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 transition-all hover:bg-gray-50 dark:hover:bg-gray-700 shadow-sm"
+                aria-label={t.labels.themeSettings}
+                className="h-11 w-11 flex items-center justify-center rounded-xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 transition-all hover:bg-gray-50 dark:hover:bg-gray-700 shadow-sm"
               >
                 <Settings size={20} className={showSettings ? 'rotate-90 transition-transform' : 'transition-transform'} />
               </button>
@@ -192,13 +193,13 @@ const App: React.FC = () => {
             <div className="relative">
               <button 
                 onClick={() => setShowApiKeyInput(!showApiKeyInput)}
-                className={`flex items-center gap-2.5 px-4 py-2.5 rounded-2xl border text-xs font-black transition-all shadow-sm ${
+                className={`flex items-center gap-2 px-3 h-11 rounded-xl border text-xs font-black transition-all shadow-sm ${
                   apiKey ? 'bg-primary-50 dark:bg-primary-900/20 border-primary-200 dark:border-primary-800 text-primary-900 dark:text-primary-400' : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'
                 }`}
                 title="Google API Key"
               >
                 <Key size={16} className={apiKey ? 'text-primary-600' : 'text-gray-400'} />
-                <span className="hidden sm:inline">{apiKey ? 'API KEY SET' : 'SET API KEY'}</span>
+                <span className="hidden sm:inline lg:hidden xl:inline">{apiKey ? 'API KEY SET' : 'SET API KEY'}</span>
               </button>
 
               {showApiKeyInput && (
@@ -229,7 +230,7 @@ const App: React.FC = () => {
             <div className="relative">
               <button 
                 onClick={() => setShowLangMenu(!showLangMenu)}
-                className="flex items-center gap-2.5 px-4 py-2.5 rounded-2xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 text-xs font-black transition-all hover:bg-gray-50 dark:hover:bg-gray-700 hover:border-primary-200 shadow-sm"
+                className="flex items-center gap-2 px-3 h-11 rounded-xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 text-xs font-black transition-all hover:bg-gray-50 dark:hover:bg-gray-700 hover:border-primary-200 shadow-sm"
               >
                 <Globe size={16} className="text-primary-600" />
                 <span className="uppercase">{lang}</span>
@@ -261,45 +262,41 @@ const App: React.FC = () => {
         </div>
       </nav>
 
-      <main className="flex-grow w-full max-w-screen-2xl mx-auto px-8 py-12 md:py-20 relative z-10">
+      <main className="flex-grow w-full max-w-screen-2xl mx-auto px-3 sm:px-6 pt-4 pb-28 lg:pb-8 relative z-10">
         {/* Mobile Navigation */}
-        <div className="lg:hidden fixed bottom-6 left-6 right-6 z-50 mica rounded-[2.5rem] p-3 shadow-2xl flex justify-around items-center border border-white/50 dark:border-white/10 ring-1 ring-black/5">
-           {[
-            { id: AppTab.AudioToText, icon: <Mic size={26} /> },
-            { id: AppTab.TextToAudio, icon: <Volume2 size={26} /> },
-            { id: AppTab.ScreenRecord, icon: <MonitorPlay size={26} /> },
-            { id: AppTab.Converter, icon: <FileInput size={26} /> },
-            { id: AppTab.Ocr, icon: <ScanLine size={26} /> },
+        <div className="lg:hidden fixed bottom-3 left-3 right-3 z-50 mica rounded-2xl p-1.5 shadow-2xl flex border border-white/50 dark:border-white/10">
+          {[
+            { id: AppTab.AudioToText, icon: <Mic size={20} />, label: t.tabs.stt },
+            { id: AppTab.TextToAudio, icon: <Volume2 size={20} />, label: t.tabs.tts },
+            { id: AppTab.ScreenRecord, icon: <MonitorPlay size={20} />, label: t.tabs.screen },
+            { id: AppTab.Converter, icon: <FileInput size={20} />, label: t.tabs.converter },
+            { id: AppTab.Ocr, icon: <ScanLine size={20} />, label: t.tabs.ocr },
           ].map(item => (
-            <button 
-              key={item.id} 
-              onClick={() => setActiveTab(item.id)} 
-              className={`w-14 h-14 rounded-full flex items-center justify-center transition-all duration-300 ${
-                activeTab === item.id 
-                  ? 'bg-primary-900 text-white shadow-xl scale-110' 
-                  : 'text-gray-400 hover:text-primary-600'
+            <button
+              key={item.id}
+              onClick={() => setActiveTab(item.id)}
+              className={`flex-1 min-w-0 min-h-12 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold leading-tight text-center transition-colors ${
+                activeTab === item.id ? 'bg-primary-900 text-white' : 'text-gray-500 dark:text-gray-400'
               }`}
             >
               {item.icon}
+              <span>{item.label}</span>
             </button>
           ))}
         </div>
 
-        {/* Hero Section */}
-        <div className="text-center mb-16 md:mb-24 animate-fade-in">
-          <div className="inline-flex items-center gap-2.5 px-6 py-2.5 rounded-full bg-primary-50/50 dark:bg-primary-900/20 text-primary-900 dark:text-primary-400 text-[12px] font-black uppercase tracking-[0.25em] mb-10 border border-primary-100 dark:border-primary-800 shadow-sm">
-            <Sparkles size={16} className="text-primary-500" /> Professional AI Work Suite
-          </div>
-          <h1 className="text-4xl md:text-7xl font-black text-gray-900 dark:text-white mb-8 tracking-tighter leading-[1.05]">
+        {/* Page title */}
+        <div className="mb-4 flex flex-wrap items-baseline gap-x-4 gap-y-1">
+          <h1 className="text-xl md:text-2xl font-black tracking-tight text-gray-900 dark:text-white">
             {(t.labels as any)[`heroTitle_${activeTab}`]}
           </h1>
-          <p className="text-gray-500 dark:text-gray-400 max-w-4xl mx-auto text-lg md:text-2xl leading-relaxed font-normal opacity-90">
+          <p className="text-sm text-gray-600 dark:text-gray-400">
             {(t.labels as any)[`heroDesc_${activeTab}`]}
           </p>
         </div>
 
         {/* Dynamic Component Content */}
-        <div className="w-full relative min-h-[600px]">
+        <div className="w-full relative">
           {/* All tabs stay mounted so switching never loses files, results or running work */}
           <div hidden={activeTab !== AppTab.AudioToText}><AudioToText lang={lang} /></div>
           <div hidden={activeTab !== AppTab.TextToAudio}><TextToAudio lang={lang} /></div>
@@ -309,8 +306,8 @@ const App: React.FC = () => {
         </div>
       </main>
 
-      <footer className="py-12 border-t border-gray-100 dark:border-gray-800 bg-white/40 dark:bg-gray-900/40 backdrop-blur-sm text-center relative z-10">
-        <p className="text-gray-400 dark:text-gray-500 text-[11px] font-black uppercase tracking-[0.5em] opacity-60">
+      <footer className="pt-3 pb-24 lg:pb-3 border-t border-gray-100 dark:border-gray-800 bg-white/40 dark:bg-gray-900/40 backdrop-blur-sm text-center relative z-10">
+        <p className="text-gray-400 dark:text-gray-500 text-[10px] font-bold uppercase tracking-widest">
           © 2026 DATACENTER VPTX • ADVANCED AI SYSTEMS
         </p>
       </footer>

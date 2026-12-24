@@ -76,9 +76,9 @@ const OcrScanner: React.FC<Props> = ({ lang, active }) => {
     );
 
   return (
-    <div className="max-w-screen-xl mx-auto grid grid-cols-1 xl:grid-cols-2 gap-8 animate-fade-in">
+    <div className="max-w-screen-xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-4 items-start animate-fade-in">
       <div className="space-y-4">
-        <div className="relative h-[520px] rounded-3xl bg-slate-950 overflow-hidden shadow-2xl shadow-emerald-900/30 border border-emerald-500/30">
+        <div className="relative h-[26rem] lg:h-[calc(100vh-13rem)] lg:min-h-[26rem] rounded-3xl bg-slate-950 overflow-hidden shadow-2xl shadow-emerald-900/30 border border-emerald-500/30">
           <div className="absolute inset-0 scan-grid" />
 
           {previewUrl ? (
@@ -96,7 +96,7 @@ const OcrScanner: React.FC<Props> = ({ lang, active }) => {
             </div>
           ) : (
             <FileDrop accept={ACCEPT} onFiles={addAndScan} className="absolute inset-0">
-              <div className="h-full flex flex-col items-center justify-center text-center gap-4 px-10">
+              <div className="h-full flex flex-col items-center justify-center text-center gap-4 px-5">
                 <ScanLine size={64} className="text-emerald-400" />
                 <span className="text-emerald-100 font-black uppercase tracking-widest text-sm">{t.labels.ocrDrop}</span>
                 <span className="text-emerald-400/70 text-xs">{t.labels.ocrPaste}</span>
@@ -141,7 +141,7 @@ const OcrScanner: React.FC<Props> = ({ lang, active }) => {
         )}
       </div>
 
-      <div className="card-premium rounded-3xl overflow-hidden flex flex-col h-[520px]">
+      <div className="card-premium rounded-3xl overflow-hidden flex flex-col h-[26rem] lg:h-[calc(100vh-13rem)] lg:min-h-[26rem]">
         <div className="px-6 py-4 border-b border-gray-200 dark:border-gray-700 flex flex-wrap justify-between items-center gap-3">
           <h3 className="font-black uppercase tracking-widest text-xs text-gray-900 dark:text-white">{t.labels.ocrResult}</h3>
           {text && selected && (

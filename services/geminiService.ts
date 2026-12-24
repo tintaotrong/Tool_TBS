@@ -98,7 +98,7 @@ const processFile = async (file: Blob, mimeType: string, prompt: string, options
 };
 
 export const transcribeAudio = (file: Blob, options: ProcessOptions = {}): Promise<ProcessResult> =>
-  processFile(file, resolveMimeType(file), 'Hãy chuyển âm thanh này thành văn bản một cách chính xác.', options);
+  processFile(file, resolveMimeType(file), 'Hãy chuyển âm thanh này thành văn bản một cách chính xác. Chỉ trả về nội dung nghe được, không thêm lời dẫn.', options);
 export const generateSpeech = async (text: string, voiceName: string = 'Puck'): Promise<string> => {
   try {
     const ai = getAI();

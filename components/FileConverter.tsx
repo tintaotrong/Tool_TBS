@@ -30,10 +30,10 @@ const FileConverter: React.FC<Props> = ({ lang }) => {
   const downloadAll = () => done.forEach((item, index) => setTimeout(() => handleDownload(item), index * 400));
 
   return (
-    <div className="max-w-screen-xl mx-auto space-y-12 animate-fade-in px-4">
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-12">
-        <div className="card-premium p-10 rounded-[2.5rem] flex flex-col">
-          <h3 className="text-lg font-black text-gray-900 dark:text-white mb-10 flex items-center gap-4 uppercase tracking-tighter">
+    <div className="max-w-screen-xl mx-auto space-y-4 animate-fade-in">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="card-premium p-5 rounded-3xl flex flex-col">
+          <h3 className="text-lg font-black text-gray-900 dark:text-white mb-4 flex items-center gap-4 uppercase tracking-tighter">
             <div className="w-12 h-12 rounded-2xl bg-primary-50 dark:bg-primary-900/20 flex items-center justify-center text-primary-900 dark:text-primary-400 shadow-sm border border-primary-100 dark:border-primary-800">
               <Upload size={24} />
             </div>
@@ -42,9 +42,9 @@ const FileConverter: React.FC<Props> = ({ lang }) => {
           <FileDrop
             accept="image/*,application/pdf,.pdf"
             onFiles={queue.add}
-            className="border-2 border-dashed rounded-[2rem] border-gray-200 dark:border-gray-700 hover:border-primary-200 hover:bg-primary-50/10 transition-all"
+            className="border-2 border-dashed rounded-2xl border-gray-200 dark:border-gray-700 hover:border-primary-200 hover:bg-primary-50/10 transition-all"
           >
-            <div className="p-10 text-center flex flex-col items-center justify-center min-h-[220px] space-y-4">
+            <div className="p-5 text-center flex flex-col items-center justify-center min-h-[9rem] space-y-4">
               <Upload size={32} className="text-gray-400 dark:text-gray-600" />
               <p className="text-sm text-gray-500 font-bold uppercase tracking-widest">{t.labels.multiHint}</p>
             </div>
@@ -54,8 +54,8 @@ const FileConverter: React.FC<Props> = ({ lang }) => {
           </div>
         </div>
 
-        <div className="card-premium p-10 rounded-[2.5rem] flex flex-col">
-          <h3 className="text-lg font-black text-gray-900 dark:text-white mb-10 flex items-center gap-4 uppercase tracking-tighter">
+        <div className="card-premium p-5 rounded-3xl flex flex-col">
+          <h3 className="text-lg font-black text-gray-900 dark:text-white mb-4 flex items-center gap-4 uppercase tracking-tighter">
             <div className="w-12 h-12 rounded-2xl bg-primary-50 dark:bg-primary-900/20 flex items-center justify-center text-primary-900 dark:text-primary-400 shadow-sm border border-primary-100 dark:border-primary-800">
               <FileType size={24} />
             </div>
@@ -70,8 +70,8 @@ const FileConverter: React.FC<Props> = ({ lang }) => {
               <button
                 key={f.id}
                 onClick={() => setTargetFormat(f.id as TargetFormat)}
-                className={`w-full p-6 rounded-3xl border-2 flex items-center gap-6 transition-all duration-300 ${
-                  targetFormat === f.id ? 'border-primary-900 bg-primary-50 dark:bg-primary-900/20 shadow-md scale-105' : 'border-gray-50 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-800/50'
+                className={`w-full p-3 rounded-2xl border-2 flex items-center gap-4 transition-all duration-300 ${
+                  targetFormat === f.id ? 'border-primary-900 bg-primary-50 dark:bg-primary-900/20 shadow-md' : 'border-gray-50 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-800/50'
                 }`}
               >
                 <div className="p-4 rounded-2xl bg-white dark:bg-gray-900 shadow-sm border border-gray-100 dark:border-gray-700 text-primary-900 dark:text-primary-400">{f.icon}</div>
@@ -85,7 +85,7 @@ const FileConverter: React.FC<Props> = ({ lang }) => {
           </div>
 
           {queue.isRunning ? (
-            <button onClick={queue.cancel} className="mt-10 h-16 w-full rounded-2xl font-black text-base bg-red-700 hover:bg-red-800 text-white flex items-center justify-center gap-3">
+            <button onClick={queue.cancel} className="mt-4 h-16 w-full rounded-2xl font-black text-base bg-red-700 hover:bg-red-800 text-white flex items-center justify-center gap-3">
               <Square size={20} />
               <span>{t.labels.cancelBtn.toUpperCase()} ({done.length}/{queue.items.length})</span>
             </button>
@@ -93,7 +93,7 @@ const FileConverter: React.FC<Props> = ({ lang }) => {
             <button
               onClick={queue.run}
               disabled={!hasWaiting}
-              className={`mt-10 h-16 w-full rounded-2xl font-black text-base shadow-xl transition-all flex items-center justify-center gap-3 ${
+              className={`mt-4 h-16 w-full rounded-2xl font-black text-base shadow-xl transition-all flex items-center justify-center gap-3 ${
                 !hasWaiting ? 'bg-gray-200 dark:bg-gray-800 text-gray-400 dark:text-gray-600' : 'bg-primary-900 text-white hover:bg-primary-800 shadow-primary-900/10'
               }`}
             >

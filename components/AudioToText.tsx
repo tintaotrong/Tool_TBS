@@ -51,12 +51,12 @@ const AudioToText: React.FC<Props> = ({ lang }) => {
     downloadFile('tat-ca.txt', done.map(i => `=== ${i.file.name} ===\n\n${i.text}`).join('\n\n'), 'text/plain');
 
   return (
-    <div className="space-y-12 animate-fade-in max-w-screen-xl mx-auto">
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-12">
+    <div className="space-y-4 animate-fade-in max-w-screen-xl mx-auto">
+      <div className="grid grid-cols-1 lg:grid-cols-2 items-start gap-4">
         {/* Input Area */}
-        <div className="space-y-8">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-            <div className="card-premium p-8 rounded-3xl">
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4">
+            <div className="card-premium p-4 rounded-3xl">
               <div className="flex items-center gap-3 mb-6">
                 <Upload size={22} className="text-primary-900 dark:text-primary-400" />
                 <h3 className="font-bold text-gray-900 dark:text-white uppercase text-sm tracking-widest">{t.labels.uploadFile}</h3>
@@ -64,7 +64,7 @@ const AudioToText: React.FC<Props> = ({ lang }) => {
               <FileDrop
                 accept="audio/*,video/*,.m4a,.mp3,.wav,.aac,.ogg,.flac,.webm,.mp4"
                 onFiles={queue.add}
-                className="h-44 border-2 border-dashed border-gray-200 dark:border-gray-700 rounded-3xl hover:bg-primary-50/30 dark:hover:bg-primary-900/10 hover:border-primary-300 transition-all"
+                className="h-32 border-2 border-dashed border-gray-200 dark:border-gray-700 rounded-3xl hover:bg-primary-50/30 dark:hover:bg-primary-900/10 hover:border-primary-300 transition-all"
               >
                 <div className="flex flex-col items-center justify-center h-full text-center p-4">
                   <FileAudio size={28} className="text-gray-400 dark:text-gray-600 mb-3" />
@@ -73,7 +73,7 @@ const AudioToText: React.FC<Props> = ({ lang }) => {
               </FileDrop>
             </div>
 
-            <div className="card-premium p-8 rounded-3xl">
+            <div className="card-premium p-4 rounded-3xl">
               <div className="flex items-center gap-3 mb-6">
                 <Mic2 size={22} className="text-red-700 dark:text-red-500" />
                 <h3 className="font-bold text-gray-900 dark:text-white uppercase text-sm tracking-widest">{t.labels.recordLive}</h3>
@@ -95,7 +95,7 @@ const AudioToText: React.FC<Props> = ({ lang }) => {
           {queue.isRunning ? (
             <button
               onClick={queue.cancel}
-              className="w-full h-20 rounded-3xl text-xl font-black bg-red-700 hover:bg-red-800 text-white flex items-center justify-center gap-4 transition-all"
+              className="w-full h-14 rounded-3xl text-base font-black bg-red-700 hover:bg-red-800 text-white flex items-center justify-center gap-4 transition-all"
             >
               <Square size={22} />
               <span>{t.labels.cancelBtn.toUpperCase()} ({done.length}/{queue.items.length})</span>
@@ -104,7 +104,7 @@ const AudioToText: React.FC<Props> = ({ lang }) => {
             <button
               onClick={() => { setSelectedId(undefined); queue.run(); }}
               disabled={!hasWaiting}
-              className={`w-full h-20 rounded-3xl text-xl font-black shadow-xl shadow-primary-900/10 transition-all active:scale-95 flex items-center justify-center gap-4 ${
+              className={`w-full h-14 rounded-3xl text-base font-black shadow-xl shadow-primary-900/10 transition-all active:scale-95 flex items-center justify-center gap-4 ${
                 !hasWaiting
                   ? 'bg-gray-200 dark:bg-gray-800 text-gray-400 dark:text-gray-600 cursor-not-allowed'
                   : 'bg-primary-900 text-white hover:bg-primary-800'
@@ -132,8 +132,8 @@ const AudioToText: React.FC<Props> = ({ lang }) => {
         </div>
 
         {/* Transcription Output Area */}
-        <div className="card-premium rounded-[2.5rem] overflow-hidden flex flex-col h-[600px]">
-          <div className="bg-gray-50/50 dark:bg-gray-800/50 px-10 py-7 border-b border-gray-200 dark:border-gray-700 flex justify-between items-center gap-3 backdrop-blur-sm">
+        <div className="card-premium rounded-3xl overflow-hidden flex flex-col h-[26rem] lg:h-[calc(100vh-13rem)] lg:min-h-[26rem]">
+          <div className="bg-gray-50/50 dark:bg-gray-800/50 px-5 py-3 border-b border-gray-200 dark:border-gray-700 flex justify-between items-center gap-3 backdrop-blur-sm">
             <h3 className="font-black text-gray-900 dark:text-white uppercase tracking-widest text-xs flex items-center gap-3 min-w-0">
               <Wand2 size={18} className="shrink-0 text-primary-900 dark:text-primary-400" />
               <span className="truncate">{selected ? selected.file.name : t.labels.transcriptionResult}</span>
@@ -158,11 +158,11 @@ const AudioToText: React.FC<Props> = ({ lang }) => {
               </div>
             )}
           </div>
-          <div className="p-10 flex-grow">
+          <div className="p-5 flex-grow">
             <textarea
               readOnly
               value={transcript}
-              className="w-full h-full p-0 border-0 focus:ring-0 text-gray-800 dark:text-gray-200 leading-relaxed resize-none bg-transparent text-xl md:text-2xl font-medium placeholder-gray-300 dark:placeholder-gray-700 custom-scrollbar"
+              className="w-full h-full p-0 border-0 focus:ring-0 text-gray-800 dark:text-gray-200 leading-relaxed resize-none bg-transparent text-base md:text-lg font-medium placeholder-gray-300 dark:placeholder-gray-700 custom-scrollbar"
               placeholder={t.labels.placeholderSTT}
             />
           </div>

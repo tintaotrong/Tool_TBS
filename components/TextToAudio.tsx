@@ -46,13 +46,13 @@ const TextToAudio: React.FC<Props> = ({ lang }) => {
   };
 
   return (
-    <div className="max-w-screen-xl mx-auto space-y-12 animate-fade-in">
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-12 items-start">
+    <div className="max-w-screen-xl mx-auto space-y-4 animate-fade-in">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
         
         {/* Editor Area */}
-        <div className="xl:col-span-8 space-y-8">
-          <div className="card-premium rounded-[2.5rem] overflow-hidden">
-            <div className="border-b border-gray-100 dark:border-gray-800 p-8 flex flex-wrap justify-between items-center gap-6 bg-gray-50/30 dark:bg-gray-800/30">
+        <div className="lg:col-span-8 space-y-4">
+          <div className="card-premium rounded-3xl overflow-hidden">
+            <div className="border-b border-gray-100 dark:border-gray-800 p-4 flex flex-wrap justify-between items-center gap-6 bg-gray-50/30 dark:bg-gray-800/30">
               <label className="flex items-center gap-3 text-xs font-black text-gray-500 dark:text-gray-400 uppercase tracking-widest">
                 <Quote size={20} className="text-primary-900 dark:text-primary-400" />
                 {t.labels.textContent}
@@ -78,10 +78,10 @@ const TextToAudio: React.FC<Props> = ({ lang }) => {
               value={text}
               onChange={(e) => setText(e.target.value)}
               placeholder={t.labels.placeholderTTS}
-              className="w-full h-[480px] p-12 text-gray-800 dark:text-gray-200 border-0 focus:ring-0 resize-none text-xl md:text-2xl font-medium leading-relaxed bg-white dark:bg-gray-900 placeholder-gray-300 dark:placeholder-gray-700 custom-scrollbar"
+              className="w-full h-[18rem] lg:h-[calc(100vh-22rem)] lg:min-h-[16rem] p-5 text-gray-800 dark:text-gray-200 border-0 focus:ring-0 resize-none text-base md:text-lg font-medium leading-relaxed bg-white dark:bg-gray-900 placeholder-gray-300 dark:placeholder-gray-700 custom-scrollbar"
             />
 
-            <div className="p-8 bg-gray-50 dark:bg-gray-800/50 border-t border-gray-100 dark:border-gray-800 flex items-center justify-between">
+            <div className="p-4 bg-gray-50 dark:bg-gray-800/50 border-t border-gray-100 dark:border-gray-800 flex items-center justify-between">
               <div className="flex items-center gap-3 text-[11px] text-gray-400 dark:text-gray-500 font-bold uppercase tracking-widest">
                 <Info size={18} className="text-primary-400" />
                 Gemini AI Voice Engine
@@ -113,21 +113,21 @@ const TextToAudio: React.FC<Props> = ({ lang }) => {
         </div>
 
         {/* Options & Result Area */}
-        <div className="xl:col-span-4 space-y-8">
-          <div className="card-premium p-10 rounded-[2.5rem]">
-            <h3 className="text-xs font-black text-gray-400 dark:text-gray-500 uppercase tracking-widest mb-8 flex items-center gap-3">
+        <div className="lg:col-span-4 space-y-4">
+          <div className="card-premium p-5 rounded-3xl">
+            <h3 className="text-xs font-black text-gray-400 dark:text-gray-500 uppercase tracking-widest mb-4 flex items-center gap-3">
               <Headphones size={22} className="text-primary-900 dark:text-primary-400" />
               {t.labels.voiceOptions}
             </h3>
             
-            <div className="space-y-4 max-h-[420px] overflow-y-auto pr-3 custom-scrollbar">
+            <div className="space-y-4 max-h-72 overflow-y-auto pr-3 custom-scrollbar">
               {filteredVoices.map((voice) => {
                 const isActive = selectedVoice === voice.name;
                 return (
                   <button
                     key={voice.name}
                     onClick={() => setSelectedVoice(voice.name)}
-                    className={`w-full group p-6 rounded-3xl border-2 text-left transition-all ${
+                    className={`w-full group p-3 rounded-3xl border-2 text-left transition-all ${
                       isActive 
                         ? 'border-primary-900 bg-primary-50/50 dark:bg-primary-900/20 shadow-md' 
                         : 'border-gray-50 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-800/50'
@@ -150,9 +150,9 @@ const TextToAudio: React.FC<Props> = ({ lang }) => {
           </div>
 
           {audioUrl && (
-            <div className="bg-primary-900 text-white p-10 rounded-[2.5rem] shadow-2xl animate-fade-in">
-              <h3 className="text-[11px] font-black text-primary-200 uppercase tracking-widest mb-8">{t.labels.audioOutput}</h3>
-              <div className="space-y-8">
+            <div className="bg-primary-900 text-white p-5 rounded-3xl shadow-2xl animate-fade-in">
+              <h3 className="text-[11px] font-black text-primary-200 uppercase tracking-widest mb-4">{t.labels.audioOutput}</h3>
+              <div className="space-y-4">
                 <audio controls src={audioUrl} className="w-full h-12 invert brightness-150" autoPlay />
                 <a 
                   href={audioUrl} 

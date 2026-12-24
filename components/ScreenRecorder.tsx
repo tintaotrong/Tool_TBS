@@ -95,11 +95,11 @@ const ScreenRecorder: React.FC<Props> = ({ lang }) => {
   };
 
   return (
-    <div className="max-w-screen-2xl mx-auto space-y-12 animate-fade-in px-4">
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-12">
-        <div className="lg:col-span-4 space-y-8">
-          <div className="card-premium p-10 rounded-[2.5rem] ring-1 ring-black/5">
-            <h3 className="text-xs font-black text-gray-400 dark:text-gray-500 uppercase tracking-widest mb-8 flex items-center gap-3">
+    <div className="max-w-screen-2xl mx-auto space-y-4 animate-fade-in">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div className="lg:col-span-4 space-y-4">
+          <div className="card-premium p-5 rounded-3xl ring-1 ring-black/5">
+            <h3 className="text-xs font-black text-gray-400 dark:text-gray-500 uppercase tracking-widest mb-4 flex items-center gap-3">
               <Video size={20} className="text-primary-900 dark:text-primary-400" />
               {t.labels.recordingDock}
             </h3>
@@ -121,7 +121,7 @@ const ScreenRecorder: React.FC<Props> = ({ lang }) => {
               </div>
             )}
             {isRecording && (
-              <div className="text-center space-y-8 animate-pulse">
+              <div className="text-center space-y-4 animate-pulse">
                 <div className="text-6xl font-black text-red-700 dark:text-red-500 tracking-tighter font-mono">{formatTime(recordingTime)}</div>
                 <button 
                   onClick={stopRecording} 
@@ -145,7 +145,7 @@ const ScreenRecorder: React.FC<Props> = ({ lang }) => {
             )}
           </div>
           {videoUrl && !isRecording && (
-            <div className="card-premium p-10 rounded-[2.5rem] text-center space-y-6">
+            <div className="card-premium p-5 rounded-3xl text-center space-y-6">
                <div className="w-16 h-16 bg-primary-50 dark:bg-primary-900/20 rounded-full flex items-center justify-center mx-auto text-primary-900 dark:text-primary-400"><Sparkles size={32} /></div>
                <div className="space-y-2">
                   <h4 className="font-black text-gray-900 dark:text-white uppercase text-xs tracking-widest">GEMINI AI ANALYTICS</h4>
@@ -170,7 +170,7 @@ const ScreenRecorder: React.FC<Props> = ({ lang }) => {
           )}
         </div>
 
-        <div className="lg:col-span-8 space-y-10">
+        <div className="lg:col-span-8 space-y-4">
           {error && (
             <div className="bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-400 p-6 rounded-3xl flex items-center gap-4 border border-red-100 dark:border-red-900/30">
               <AlertCircle size={22} />
@@ -178,19 +178,19 @@ const ScreenRecorder: React.FC<Props> = ({ lang }) => {
             </div>
           )}
           {videoUrl ? (
-            <div className="bg-black rounded-[3rem] overflow-hidden shadow-2xl border-4 border-white/20 dark:border-white/10 aspect-video ring-1 ring-black/10">
+            <div className="bg-black rounded-3xl overflow-hidden shadow-2xl border-4 border-white/20 dark:border-white/10 aspect-video ring-1 ring-black/10">
               <video src={videoUrl} controls className="w-full h-full" />
             </div>
           ) : (
-            <div className="bg-white/40 dark:bg-gray-900/40 border-4 border-dashed border-gray-200 dark:border-gray-800 rounded-[3rem] h-[500px] flex flex-col items-center justify-center text-gray-300 dark:text-gray-700">
+            <div className="bg-white/40 dark:bg-gray-900/40 border-4 border-dashed border-gray-200 dark:border-gray-800 rounded-3xl h-[22rem] flex flex-col items-center justify-center text-gray-300 dark:text-gray-700">
               <MonitorPlay size={80} className="mb-6 opacity-10" />
               <p className="font-black text-sm uppercase tracking-[0.4em] opacity-40 italic">{t.labels.recordingWait}</p>
             </div>
           )}
 
           {transcript && (
-            <div className="bg-white dark:bg-gray-900 rounded-[2.5rem] shadow-2xl border border-gray-100 dark:border-gray-800 overflow-hidden animate-slide-up">
-              <div className="bg-gray-50/50 dark:bg-gray-800/50 px-10 py-7 border-b border-gray-200 dark:border-gray-700 flex justify-between items-center">
+            <div className="bg-white dark:bg-gray-900 rounded-3xl shadow-2xl border border-gray-100 dark:border-gray-800 overflow-hidden animate-slide-up">
+              <div className="bg-gray-50/50 dark:bg-gray-800/50 px-5 py-3 border-b border-gray-200 dark:border-gray-700 flex justify-between items-center">
                 <h3 className="font-black text-gray-900 dark:text-white uppercase text-xs tracking-widest flex items-center gap-3">
                    <FileText size={18} className="text-primary-900 dark:text-primary-400" /> {t.labels.transcriptionResult}
                 </h3>
@@ -201,8 +201,8 @@ const ScreenRecorder: React.FC<Props> = ({ lang }) => {
                   {copied ? 'COPIED' : t.labels.copyBtn.toUpperCase()}
                 </button>
               </div>
-              <div className="p-10">
-                <div className="text-gray-700 dark:text-gray-300 text-xl font-medium leading-relaxed whitespace-pre-wrap max-h-[600px] overflow-y-auto custom-scrollbar">{transcript}</div>
+              <div className="p-5">
+                <div className="text-gray-700 dark:text-gray-300 text-base font-medium leading-relaxed whitespace-pre-wrap max-h-[600px] overflow-y-auto custom-scrollbar">{transcript}</div>
               </div>
             </div>
           )}
