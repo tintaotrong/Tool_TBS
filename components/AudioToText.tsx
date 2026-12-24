@@ -22,7 +22,7 @@ import {
   DIRECT_UPLOAD_LIMIT_BYTES,
   formatTimestampOffset,
 } from '../utils/audioChunker';
-import { addHistoryItem, downloadTextFile, formatFileSize } from '../utils/historyUtils';
+import { downloadTextFile, formatFileSize } from '../utils/historyUtils';
 import { UILang, TRANSLATIONS } from '../types';
 
 interface Props {
@@ -144,7 +144,6 @@ const AudioToText: React.FC<Props> = ({ lang }) => {
 
     try {
       const chunks = await prepareAudioChunks(activeSource);
-      const sourceTitle = file ? file.name : copy.recordedAudio;
 
       if (chunks.length === 1) {
         setProgressText(copy.processing);
@@ -153,12 +152,6 @@ const AudioToText: React.FC<Props> = ({ lang }) => {
         const result = await transcribeAudio(base64, chunks[0].mimeType, { mode, lang });
         setTranscript(result);
         setProgressPercent(100);
-        addHistoryItem({
-          type: 'stt',
-          title: sourceTitle,
-          content: result,
-          format: mode,
-        });
         return;
       }
 
@@ -190,25 +183,17 @@ const AudioToText: React.FC<Props> = ({ lang }) => {
       }
 
       const fullTranscript = parts.join('\n\n');
-      let finalOutput = fullTranscript;
 
       if (mode === 'summary' && failedChunks < chunks.length) {
         setProgressText(copy.buildingSummary);
         setProgressPercent(92);
         const summary = await summarizeText(fullTranscript, lang);
         if (summary) {
-          finalOutput = `${copy.summaryHeading}\n\n${summary.trim()}\n\n${copy.fullTranscriptHeading}\n\n${fullTranscript}`;
-          setTranscript(finalOutput);
+          setTranscript(`${copy.summaryHeading}\n\n${summary.trim()}\n\n${copy.fullTranscriptHeading}\n\n${fullTranscript}`);
         }
       }
 
       setProgressPercent(100);
-      addHistoryItem({
-        type: 'stt',
-        title: `${sourceTitle} (${chunks.length} parts)`,
-        content: finalOutput,
-        format: mode,
-      });
 
       if (failedChunks > 0 && failedChunks === chunks.length) {
         setError(copy.errGeneric);
@@ -228,14 +213,7 @@ const AudioToText: React.FC<Props> = ({ lang }) => {
     try {
       const summary = await summarizeText(transcript, lang);
       if (summary) {
-        const merged = `${transcript.trim()}\n\n${copy.summaryHeading}\n\n${summary.trim()}`;
-        setTranscript(merged);
-        addHistoryItem({
-          type: 'stt',
-          title: `${file ? file.name : copy.recordedAudio} (Summary)`,
-          content: merged,
-          format: 'summary',
-        });
+        setTranscript(`${transcript.trim()}\n\n${copy.summaryHeading}\n\n${summary.trim()}`);
       }
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : copy.errGeneric);

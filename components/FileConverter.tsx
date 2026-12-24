@@ -20,7 +20,6 @@ import {
 import { analyzeDocument } from '../services/geminiService';
 import { blobToBase64 } from '../utils/audioUtils';
 import {
-  addHistoryItem,
   downloadBlobSafely,
   downloadTextFile,
   formatFileSize,
@@ -243,12 +242,6 @@ const FileConverter: React.FC<Props> = ({ lang }) => {
             )
           );
           setActiveResultId((prevId) => prevId || current.id);
-          addHistoryItem({
-            type: 'converter',
-            title: `${current.file.name} → ${targetFormat.toUpperCase()}`,
-            content: convertedText,
-            format: targetFormat,
-          });
         } catch (err: unknown) {
           const message = err instanceof Error ? err.message : copy.errFail;
           setItems((prev) =>

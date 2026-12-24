@@ -26,6 +26,11 @@ const parseJsonResponse = async (response: Response) => {
     if (response.status === 413 && !data?.error) {
       throw new Error('Dung lượng file gửi lên quá lớn (413). Vui lòng thử nén hoặc chia nhỏ file.');
     }
+    if (response.status === 405 && !data?.error) {
+      throw new Error(
+        'Máy chủ API không hoạt động trên bản lưu trữ tĩnh (405). Nếu bạn đang mở trên GitHub Pages, hãy dùng đường dẫn ứng dụng trên Cloud Run / AI Studio hoặc xuất bản lại (Publish) bản mới nhất.'
+      );
+    }
     throw new Error(data?.error || `Request failed (${response.status})`);
   }
   return data;

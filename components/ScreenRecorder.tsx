@@ -18,7 +18,7 @@ import {
 import { transcribeAudio, summarizeText, TranscribeMode } from '../services/geminiService';
 import { blobToBase64 } from '../utils/audioUtils';
 import { prepareAudioChunks, formatTimestampOffset } from '../utils/audioChunker';
-import { addHistoryItem, downloadTextFile, formatFileSize } from '../utils/historyUtils';
+import { downloadTextFile, formatFileSize } from '../utils/historyUtils';
 import { UILang, TRANSLATIONS } from '../types';
 
 interface Props {
@@ -232,12 +232,6 @@ const ScreenRecorder: React.FC<Props> = ({ lang }) => {
         const base64 = await blobToBase64(chunks[0].blob);
         const result = await transcribeAudio(base64, chunks[0].mimeType, { mode, lang });
         setTranscript(result);
-        addHistoryItem({
-          type: 'screen',
-          title: `${copy.meetingLabel} (${formatTime(recordingTime)})`,
-          content: result,
-          format: mode,
-        });
         return;
       }
 
@@ -257,20 +251,12 @@ const ScreenRecorder: React.FC<Props> = ({ lang }) => {
       }
 
       const fullText = parts.join('\n\n');
-      let finalOutput = fullText;
       if (mode === 'summary') {
         const summary = await summarizeText(fullText, lang);
         if (summary) {
-          finalOutput = `${copy.summaryHeading}\n\n${summary.trim()}\n\n${fullText}`;
-          setTranscript(finalOutput);
+          setTranscript(`${copy.summaryHeading}\n\n${summary.trim()}\n\n${fullText}`);
         }
       }
-      addHistoryItem({
-        type: 'screen',
-        title: `${copy.meetingLabel} (${formatTime(recordingTime)})`,
-        content: finalOutput,
-        format: mode,
-      });
     } catch (err: unknown) {
       setError(`${copy.errAnalysis}${err instanceof Error ? err.message : ''}`);
     } finally {

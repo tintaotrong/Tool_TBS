@@ -12,14 +12,11 @@ import {
   Sun,
   Palette,
   Image as ImageIcon,
-  History,
 } from 'lucide-react';
 import AudioToText from './components/AudioToText';
 import TextToAudio from './components/TextToAudio';
 import ScreenRecorder from './components/ScreenRecorder';
 import FileConverter from './components/FileConverter';
-import HistoryDrawer from './components/HistoryDrawer';
-import { getHistory } from './utils/historyUtils';
 import { AppTab, UILang, TRANSLATIONS, ThemeColor, ThemeMode, BackgroundType } from './types';
 
 const THEME_COLORS: Record<ThemeColor, { primary: string; rgb: string; shades: string[] }> = {
@@ -37,8 +34,6 @@ const App: React.FC = () => {
     return saved === 'en' || saved === 'id' || saved === 'vi' ? saved : 'vi';
   });
   const [showLangMenu, setShowLangMenu] = useState(false);
-  const [showHistory, setShowHistory] = useState(false);
-  const [historyCount, setHistoryCount] = useState(0);
 
   const [themeColor, setThemeColor] = useState<ThemeColor>((localStorage.getItem('theme_color') as ThemeColor) || 'green');
   const [themeMode, setThemeMode] = useState<ThemeMode>((localStorage.getItem('theme_mode') as ThemeMode) || 'light');
@@ -53,13 +48,6 @@ const App: React.FC = () => {
   useEffect(() => {
     localStorage.setItem('ui_lang', lang);
   }, [lang]);
-
-  useEffect(() => {
-    const syncCount = () => setHistoryCount(getHistory().length);
-    syncCount();
-    window.addEventListener('vptx-history-updated', syncCount);
-    return () => window.removeEventListener('vptx-history-updated', syncCount);
-  }, []);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -148,18 +136,6 @@ const App: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-2.5 shrink-0">
-            <button
-              onClick={() => setShowHistory(true)}
-              className="relative p-2.5 rounded-2xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 transition-all hover:bg-gray-50 dark:hover:bg-gray-700 shadow-sm"
-              aria-label="History"
-            >
-              <History size={20} />
-              {historyCount > 0 && (
-                <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-primary-900 text-white text-[10px] font-black flex items-center justify-center">
-                  {historyCount}
-                </span>
-              )}
-            </button>
 
             <div className="relative" ref={settingsRef}>
               <button
@@ -315,8 +291,6 @@ const App: React.FC = () => {
           © 2027 DATACENTER VPTX • ADVANCED AI SYSTEMS
         </p>
       </footer>
-
-      <HistoryDrawer open={showHistory} onClose={() => setShowHistory(false)} lang={lang} />
     </div>
   );
 };
