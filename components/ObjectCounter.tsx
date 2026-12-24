@@ -131,9 +131,13 @@ const ObjectCounter: React.FC<{ lang: UILang }> = ({ lang }) => {
           </>
         )}
 
-        {queue.isRunning && (
+        {queue.isRunning ? (
           <button onClick={queue.cancel} className={`${button} bg-red-700 hover:bg-red-800 text-white`}>
             <Square size={16} /> {t.labels.cancelBtn}
+          </button>
+        ) : queue.items.some(i => i.status === 'waiting') && (
+          <button onClick={() => { setSelectedId(undefined); queue.run(); }} className={`${button} bg-primary-900 hover:bg-primary-800 text-white`}>
+            <ScanLine size={18} /> {t.labels.startBtn.toUpperCase()}
           </button>
         )}
         {selected?.status === 'done' && (

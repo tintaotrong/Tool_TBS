@@ -43,7 +43,8 @@ export const useFileQueue = (
   };
 
   const run = async () => {
-    if (controllerRef.current) return;
+    // A cancelled run may still be unwinding; it must not block a new one
+    if (controllerRef.current && !controllerRef.current.signal.aborted) return;
     const controller = new AbortController();
     controllerRef.current = controller;
     setIsRunning(true);
@@ -72,6 +73,7 @@ export const useFileQueue = (
       }
     }
 
+    if (controllerRef.current !== controller) return;
     currentIdRef.current = null;
     controllerRef.current = null;
     setIsRunning(false);
