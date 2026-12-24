@@ -151,7 +151,7 @@ export const extractText = (file: Blob, options: ProcessOptions = {}): Promise<P
   processFile(file, resolveMimeType(file), 'Trích xuất toàn bộ chữ trong tài liệu này, giữ nguyên ngôn ngữ, thứ tự đọc và xuống dòng. Mọi bảng phải viết dạng bảng Markdown (các cột ngăn bằng ký tự |), giữ đúng số cột và để trống ô không có dữ liệu, kể cả dòng tổng cộng. Phần ngoài bảng viết chữ thường, không dùng ký hiệu markdown khác. Chỉ trả về nội dung đọc được, không thêm lời dẫn.', options);
 
 export const countObjects = (image: Blob, target: string, options: ProcessOptions = {}): Promise<ProcessResult> =>
-  processFile(image, 'image/jpeg', `Point to every single "${target}" in the image, including partly hidden ones, going row by row so none is skipped or repeated. Answer as JSON: [{"point": [y, x]}] with coordinates normalized to 0-1000, one point at the centre of each item.`, options, { responseMimeType: 'application/json' });
+  processFile(image, 'image/jpeg', `Point to every single "${target}" in the image, including partly hidden ones, going row by row so none is skipped or repeated. Answer as JSON: [{"point": [y, x]}] with coordinates normalized to 0-1000, one point at the centre of each item.`, options, { ...FAST, responseMimeType: 'application/json' });
 
 // Fixed: Added missing fetchNewsFeed implementation using Search Grounding and improved JSON extraction.
 export const fetchNewsFeed = async (): Promise<any> => {
