@@ -40,7 +40,7 @@ export const TRANSLATIONS: Record<UILang, UIContent> = {
     },
     labels: {
       heroTitle_stt: "Trợ lý Chuyển đổi Âm thanh AI",
-      heroDesc_stt: "Chuyển đổi các cuộc họp, ghi âm thành văn bản tức thì với độ chính xác vượt trội từ Gemini AI.",
+      heroDesc_stt: "Chuyển đổi các cuộc họp, ghi âm thành văn bản tức thì với độ chính xác vượt trội từ Gemini 3 Pro.",
       heroTitle_tts: "Trình tạo Giọng nói AI Tự nhiên",
       heroDesc_tts: "Tạo giọng đọc chuyên nghiệp, truyền cảm từ văn bản phục vụ báo cáo, thuyết trình và sáng tạo nội dung.",
       heroTitle_screen: "Ghi hình Cuộc họp thông minh",
@@ -96,7 +96,7 @@ export const TRANSLATIONS: Record<UILang, UIContent> = {
     },
     labels: {
       heroTitle_stt: "AI Speech-to-Text Assistant",
-      heroDesc_stt: "Convert meetings and recordings into instant text with superior accuracy powered by Gemini AI.",
+      heroDesc_stt: "Convert meetings and recordings into instant text with superior accuracy powered by Gemini 3 Pro.",
       heroTitle_tts: "Natural AI Voice Generator",
       heroDesc_tts: "Create professional and expressive voiceovers for reports, presentations, and content creation.",
       heroTitle_screen: "Smart Meeting Recorder",
@@ -152,7 +152,7 @@ export const TRANSLATIONS: Record<UILang, UIContent> = {
     },
     labels: {
       heroTitle_stt: "Asisten Suara ke Teks AI",
-      heroDesc_stt: "Ubah rapat dan rekaman menjadi teks instan dengan akurasi tinggi yang didukung oleh Gemini AI.",
+      heroDesc_stt: "Ubah rapat dan rekaman menjadi teks instan dengan akurasi tinggi yang didukung oleh Gemini 3 Pro.",
       heroTitle_tts: "Generator Suara AI Alami",
       heroDesc_tts: "Buat sulih suara profesional dan ekspresif untuk laporan, presentasi, dan pembuatan konten.",
       heroTitle_screen: "Perekam Rapat Cerdas",
@@ -209,101 +209,43 @@ export interface VoiceOption {
   recommendedFor: string[];
 }
 
-export interface VoiceStylePreset {
-  id: string;
-  label: Record<UILang, string>;
-  prompt: string;
-}
-
 export const VOICE_OPTIONS: VoiceOption[] = [
   { 
     name: 'Puck', 
-    label: 'Puck', 
+    label: 'Puck (Nam, Ấm áp)', 
     gender: 'Nam',
-    tone: 'Ấm áp, Tự nhiên',
-    description: 'Giọng nam trẻ trung, ấm áp và dễ nghe. Rất hợp kể chuyện và thuyết trình.',
-    languages: ['vi', 'en', 'id'],
+    tone: 'Nhẹ nhàng, Truyền cảm',
+    description: 'Giọng nam trầm ấm, phát âm cực chuẩn.',
+    languages: ['vi', 'en'],
     recommendedFor: ['vi']
   },
   { 
     name: 'Charon', 
-    label: 'Charon', 
+    label: 'Charon (Nam, Đĩnh đạc)', 
     gender: 'Nam',
-    tone: 'Trầm, Đĩnh đạc',
-    description: 'Giọng nam dày, uy tín. Phù hợp đọc tin tức, báo cáo và tài liệu doanh nghiệp.',
-    languages: ['vi', 'en', 'id'],
+    tone: 'Trầm, Chuyên nghiệp',
+    description: 'Giọng nam dày, uy tín. Rất tốt cho tin tức.',
+    languages: ['vi', 'en'],
     recommendedFor: ['bao-cao']
   },
   { 
-    name: 'Fenrir', 
-    label: 'Fenrir', 
-    gender: 'Nam',
-    tone: 'Mạnh mẽ, Năng động',
-    description: 'Giọng nam nội lực, rõ ràng. Rất tốt cho video giới thiệu, quảng cáo và đào tạo.',
-    languages: ['vi', 'en', 'id'],
-    recommendedFor: ['promo']
-  },
-  { 
     name: 'Kore', 
-    label: 'Kore', 
+    label: 'Kore (Nữ, Thanh tao)', 
     gender: 'Nữ',
-    tone: 'Thanh tao, Dịu dàng',
-    description: 'Giọng nữ nhẹ nhàng, rõ chữ. Phù hợp hướng dẫn, tổng đài và nội dung giáo dục.',
-    languages: ['vi', 'en', 'id'],
+    tone: 'Bình tĩnh, Rõ ràng',
+    description: 'Giọng nữ êm dịu. Phù hợp cho tiếng Anh và tiếng Indo.',
+    languages: ['en', 'id'],
     recommendedFor: ['id']
   },
   { 
     name: 'Zephyr', 
-    label: 'Zephyr', 
+    label: 'Zephyr (Nữ, Sang trọng)', 
     gender: 'Nữ',
-    tone: 'Sang trọng, Tự nhiên',
-    description: 'Giọng nữ hiện đại, giàu cảm xúc. Phù hợp podcast, thuyết minh và báo cáo quốc tế.',
-    languages: ['vi', 'en', 'id'],
+    tone: 'Dịu dàng, Tự nhiên',
+    description: 'Giọng nữ quốc tế, phát âm tiếng Anh tự nhiên.',
+    languages: ['en', 'vi'],
     recommendedFor: ['en']
   },
-];
-
-export const VOICE_STYLES: VoiceStylePreset[] = [
-  {
-    id: 'natural',
-    label: { vi: 'Tự nhiên', en: 'Natural', id: 'Alami' },
-    prompt: ''
-  },
-  {
-    id: 'news',
-    label: { vi: 'Phát thanh viên', en: 'News Anchor', id: 'Pembawa Berita' },
-    prompt: 'Clear, authoritative, professional news anchor pacing'
-  },
-  {
-    id: 'warm',
-    label: { vi: 'Kể chuyện ấm áp', en: 'Warm Storyteller', id: 'Pencerita Hangat' },
-    prompt: 'Warm, gentle, expressive storyteller with natural pauses'
-  },
-  {
-    id: 'presentation',
-    label: { vi: 'Thuyết trình', en: 'Presentation', id: 'Presentasi' },
-    prompt: 'Confident, articulate, engaging corporate presentation tone'
-  },
-  {
-    id: 'podcast',
-    label: { vi: 'Podcast sôi nổi', en: 'Podcast Host', id: 'Host Podcast' },
-    prompt: 'Friendly, conversational, enthusiastic podcast host'
-  },
-  {
-    id: 'calm',
-    label: { vi: 'Nhẹ nhàng thư giãn', en: 'Calm & Soothing', id: 'Tenang & Santai' },
-    prompt: 'Slow, calm, soothing, soft voice'
-  },
-  {
-    id: 'energetic',
-    label: { vi: 'Quảng cáo năng động', en: 'Energetic Promo', id: 'Promo Energik' },
-    prompt: 'Upbeat, bright, energetic commercial voiceover'
-  },
-  {
-    id: 'custom',
-    label: { vi: 'Tự mô tả giọng', en: 'Custom Style', id: 'Gaya Kustom' },
-    prompt: ''
-  }
 ];
 
 export const LANGUAGES = [

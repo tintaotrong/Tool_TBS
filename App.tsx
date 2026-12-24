@@ -1,18 +1,6 @@
-import React, { useState, useEffect, useRef } from 'react';
-import {
-  Mic,
-  Volume2,
-  MonitorPlay,
-  FileInput,
-  Sparkles,
-  Globe,
-  ChevronDown,
-  Settings,
-  Moon,
-  Sun,
-  Palette,
-  Image as ImageIcon,
-} from 'lucide-react';
+
+import React, { useState, useEffect } from 'react';
+import { Mic, Volume2, MonitorPlay, FileInput, Sparkles, Globe, ChevronDown, Key, Settings, Moon, Sun, Palette, Image as ImageIcon } from 'lucide-react';
 import AudioToText from './components/AudioToText';
 import TextToAudio from './components/TextToAudio';
 import ScreenRecorder from './components/ScreenRecorder';
@@ -29,50 +17,41 @@ const THEME_COLORS: Record<ThemeColor, { primary: string; rgb: string; shades: s
 
 const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<AppTab>(AppTab.AudioToText);
-  const [lang, setLang] = useState<UILang>(() => {
-    const saved = localStorage.getItem('ui_lang');
-    return saved === 'en' || saved === 'id' || saved === 'vi' ? saved : 'vi';
-  });
+  const [lang, setLang] = useState<UILang>('vi');
   const [showLangMenu, setShowLangMenu] = useState(false);
-
+  const [apiKey, setApiKey] = useState<string>(localStorage.getItem('google_api_key') || '');
+  const [showApiKeyInput, setShowApiKeyInput] = useState(false);
+  
+  // Theme State
   const [themeColor, setThemeColor] = useState<ThemeColor>((localStorage.getItem('theme_color') as ThemeColor) || 'green');
   const [themeMode, setThemeMode] = useState<ThemeMode>((localStorage.getItem('theme_mode') as ThemeMode) || 'light');
   const [bgType, setBgType] = useState<BackgroundType>((localStorage.getItem('bg_type') as BackgroundType) || 'abstract');
   const [showSettings, setShowSettings] = useState(false);
 
-  const settingsRef = useRef<HTMLDivElement | null>(null);
-  const langRef = useRef<HTMLDivElement | null>(null);
-
   const t = TRANSLATIONS[lang];
 
   useEffect(() => {
-    localStorage.setItem('ui_lang', lang);
-  }, [lang]);
+    if (apiKey) {
+      localStorage.setItem('google_api_key', apiKey);
+    } else {
+      localStorage.removeItem('google_api_key');
+    }
+  }, [apiKey]);
 
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (settingsRef.current && !settingsRef.current.contains(event.target as Node)) {
-        setShowSettings(false);
-      }
-      if (langRef.current && !langRef.current.contains(event.target as Node)) {
-        setShowLangMenu(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
-
+  // Apply Theme
   useEffect(() => {
     const root = document.documentElement;
     const body = document.body;
     const theme = THEME_COLORS[themeColor];
 
+    // Apply primary shades
     theme.shades.forEach((color, i) => {
-      root.style.setProperty(`--primary-${i === 0 ? 50 : i * 100}`, color);
+      root.style.setProperty(`--primary-${(i === 0 ? 50 : i * 100)}`, color);
     });
     root.style.setProperty('--primary-rgb', theme.rgb);
     root.style.setProperty('--primary-dark', theme.primary);
 
+    // Apply mode
     if (themeMode === 'dark') {
       root.classList.add('dark');
       body.classList.remove('light');
@@ -89,27 +68,24 @@ const App: React.FC = () => {
   }, [themeColor, themeMode, bgType]);
 
   return (
-    <div className="min-h-screen flex flex-col font-sans transition-colors duration-300">
+    <div className={`min-h-screen flex flex-col font-sans transition-colors duration-300`}>
+      {/* Background Layers */}
       <div className={`bg-layer bg-${bgType}`}></div>
+      {bgType === 'abstract' && <div className="bg-layer bg-abstract"></div>}
 
+      {/* Top Navigation */}
       <nav className="sticky top-0 z-50 mica border-b border-gray-200 dark:border-gray-800">
-        <div className="max-w-screen-2xl mx-auto px-6 md:px-8 h-20 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3.5 shrink-0">
-            <div className="w-12 h-12 rounded-2xl bg-primary-900 text-white flex items-center justify-center shadow-lg shadow-primary-900/20 border border-white/20">
-              <svg viewBox="0 0 36 36" className="w-7 h-7" fill="none" aria-hidden="true">
-                <rect x="6" y="13" width="3.5" height="10" rx="1.75" fill="currentColor" opacity="0.85" />
-                <rect x="12" y="8" width="3.5" height="20" rx="1.75" fill="currentColor" />
-                <rect x="18" y="11" width="3.5" height="14" rx="1.75" fill="currentColor" opacity="0.9" />
-                <rect x="24" y="6" width="3.5" height="24" rx="1.75" fill="currentColor" />
-              </svg>
-            </div>
+        <div className="max-w-screen-2xl mx-auto px-8 h-20 flex items-center justify-between">
+          
+          <div className="flex items-center gap-5">
+            <img 
+              src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQ6xx_-xxD3VLmS5XLZZFmOwh5k2_1MJJVhCw&s" 
+              alt="VPTX Logo" 
+              className="w-14 h-14 object-contain rounded-xl shadow-sm border border-white/50 dark:border-white/10"
+            />
             <div className="flex flex-col">
-              <span className="text-lg md:text-xl font-black tracking-tighter text-primary-900 leading-tight dark:text-primary-400">
-                {t.title}
-              </span>
-              <span className="text-[10px] font-bold text-primary-600 tracking-widest mt-0.5 opacity-90 dark:text-primary-500">
-                {t.subtitle}
-              </span>
+              <span className="text-xl font-black tracking-tighter text-primary-900 leading-tight dark:text-primary-400">{t.title}</span>
+              <span className="text-[11px] font-bold text-primary-600 tracking-widest mt-1 opacity-90 dark:text-primary-500">{t.subtitle}</span>
             </div>
           </div>
 
@@ -119,13 +95,13 @@ const App: React.FC = () => {
               { id: AppTab.TextToAudio, icon: <Volume2 size={18} />, label: t.tabs.tts },
               { id: AppTab.ScreenRecord, icon: <MonitorPlay size={18} />, label: t.tabs.screen },
               { id: AppTab.Converter, icon: <FileInput size={18} />, label: t.tabs.converter },
-            ].map((item) => (
+            ].map(item => (
               <button
                 key={item.id}
                 onClick={() => setActiveTab(item.id)}
-                className={`px-5 h-11 rounded-xl text-sm font-bold transition-all duration-300 flex items-center gap-2 ${
-                  activeTab === item.id
-                    ? 'bg-primary-900 text-white shadow-lg shadow-primary-900/10'
+                className={`px-6 h-11 rounded-xl text-sm font-bold transition-all duration-300 flex items-center gap-2.5 ${
+                  activeTab === item.id 
+                    ? 'bg-primary-900 text-white shadow-lg shadow-primary-900/10 scale-105' 
                     : 'text-gray-500 hover:text-primary-700 hover:bg-white/60 dark:hover:bg-gray-700/60'
                 }`}
               >
@@ -135,13 +111,12 @@ const App: React.FC = () => {
             ))}
           </div>
 
-          <div className="flex items-center gap-2.5 shrink-0">
-
-            <div className="relative" ref={settingsRef}>
-              <button
+          <div className="flex items-center gap-3">
+            {/* Settings Button */}
+            <div className="relative">
+              <button 
                 onClick={() => setShowSettings(!showSettings)}
                 className="p-2.5 rounded-2xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 transition-all hover:bg-gray-50 dark:hover:bg-gray-700 shadow-sm"
-                aria-label={t.labels.themeSettings}
               >
                 <Settings size={20} className={showSettings ? 'rotate-90 transition-transform' : 'transition-transform'} />
               </button>
@@ -149,20 +124,21 @@ const App: React.FC = () => {
               {showSettings && (
                 <div className="absolute right-0 mt-3 w-80 bg-white/95 dark:bg-gray-900/95 backdrop-blur-md rounded-3xl p-6 shadow-2xl border border-gray-100 dark:border-gray-800 animate-fade-in origin-top-right z-[70]">
                   <h4 className="text-xs font-black text-gray-400 uppercase tracking-widest mb-6">{t.labels.themeSettings}</h4>
-
+                  
                   <div className="space-y-6">
+                    {/* Mode Switcher */}
                     <div className="space-y-3">
                       <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest flex items-center gap-2">
                         {themeMode === 'light' ? <Sun size={12} /> : <Moon size={12} />} {t.labels.themeMode}
                       </label>
                       <div className="flex p-1 bg-gray-100 dark:bg-gray-800 rounded-xl">
-                        <button
+                        <button 
                           onClick={() => setThemeMode('light')}
                           className={`flex-1 py-2 rounded-lg text-[10px] font-black uppercase tracking-widest transition-all ${themeMode === 'light' ? 'bg-white text-primary-900 shadow-sm' : 'text-gray-400'}`}
                         >
                           {t.labels.light}
                         </button>
-                        <button
+                        <button 
                           onClick={() => setThemeMode('dark')}
                           className={`flex-1 py-2 rounded-lg text-[10px] font-black uppercase tracking-widest transition-all ${themeMode === 'dark' ? 'bg-gray-700 text-white shadow-sm' : 'text-gray-400'}`}
                         >
@@ -171,12 +147,13 @@ const App: React.FC = () => {
                       </div>
                     </div>
 
+                    {/* Color Switcher */}
                     <div className="space-y-3">
                       <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest flex items-center gap-2">
                         <Palette size={12} /> {t.labels.themeColor}
                       </label>
                       <div className="flex gap-2.5">
-                        {(['green', 'blue', 'red', 'orange', 'purple'] as ThemeColor[]).map((color) => (
+                        {(['green', 'blue', 'red', 'orange', 'purple'] as ThemeColor[]).map(color => (
                           <button
                             key={color}
                             onClick={() => setThemeColor(color)}
@@ -187,18 +164,19 @@ const App: React.FC = () => {
                       </div>
                     </div>
 
+                    {/* Background Switcher */}
                     <div className="space-y-3">
                       <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest flex items-center gap-2">
                         <ImageIcon size={12} /> {t.labels.background}
                       </label>
                       <div className="grid grid-cols-2 gap-2">
-                        {(['abstract', 'mesh', 'minimal', 'default'] as BackgroundType[]).map((bg) => (
+                        {(['abstract', 'mesh', 'minimal', 'default'] as BackgroundType[]).map(bg => (
                           <button
                             key={bg}
                             onClick={() => setBgType(bg)}
                             className={`py-2 px-3 rounded-xl text-[9px] font-black uppercase tracking-widest border transition-all ${bgType === bg ? 'bg-primary-900 text-white border-primary-900' : 'bg-gray-50 dark:bg-gray-800 text-gray-400 border-gray-100 dark:border-gray-700 hover:border-primary-200'}`}
                           >
-                            {(t.labels as Record<string, string>)[`bg_${bg}`] || bg}
+                            {(t.labels as any)[`bg_${bg}`] || bg}
                           </button>
                         ))}
                       </div>
@@ -208,16 +186,54 @@ const App: React.FC = () => {
               )}
             </div>
 
-            <div className="relative" ref={langRef}>
-              <button
+            {/* API Key Input */}
+            <div className="relative">
+              <button 
+                onClick={() => setShowApiKeyInput(!showApiKeyInput)}
+                className={`flex items-center gap-2.5 px-4 py-2.5 rounded-2xl border text-xs font-black transition-all shadow-sm ${
+                  apiKey ? 'bg-primary-50 dark:bg-primary-900/20 border-primary-200 dark:border-primary-800 text-primary-900 dark:text-primary-400' : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'
+                }`}
+                title="Google API Key"
+              >
+                <Key size={16} className={apiKey ? 'text-primary-600' : 'text-gray-400'} />
+                <span className="hidden sm:inline">{apiKey ? 'API KEY SET' : 'SET API KEY'}</span>
+              </button>
+
+              {showApiKeyInput && (
+                <div className="absolute right-0 mt-3 w-72 bg-white/95 dark:bg-gray-900/95 backdrop-blur-md rounded-2xl p-4 shadow-2xl border border-gray-100 dark:border-gray-800 animate-fade-in origin-top-right z-[60]">
+                  <div className="space-y-3">
+                    <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest">Google Gemini API Key</label>
+                    <input 
+                      type="password"
+                      value={apiKey}
+                      onChange={(e) => setApiKey(e.target.value)}
+                      placeholder="Enter your API key..."
+                      className="w-full px-4 py-3 rounded-xl bg-gray-50 dark:bg-gray-800 border border-gray-100 dark:border-gray-700 text-sm focus:ring-2 focus:ring-primary-900 focus:border-transparent outline-none transition-all dark:text-white"
+                    />
+                    <p className="text-[10px] text-gray-400 leading-relaxed italic">
+                      {lang === 'vi' ? '* Để trống để sử dụng API mặc định của hệ thống.' : '* Leave empty to use system default API.'}
+                    </p>
+                    <button 
+                      onClick={() => setShowApiKeyInput(false)}
+                      className="w-full py-2.5 bg-primary-900 text-white rounded-xl text-xs font-black hover:bg-primary-800 transition-colors"
+                    >
+                      {lang === 'vi' ? 'LƯU CẤU HÌNH' : 'SAVE CONFIG'}
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="relative">
+              <button 
                 onClick={() => setShowLangMenu(!showLangMenu)}
-                className="flex items-center gap-2 px-3.5 py-2.5 rounded-2xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 text-xs font-black transition-all hover:bg-gray-50 dark:hover:bg-gray-700 hover:border-primary-200 shadow-sm"
+                className="flex items-center gap-2.5 px-4 py-2.5 rounded-2xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 text-xs font-black transition-all hover:bg-gray-50 dark:hover:bg-gray-700 hover:border-primary-200 shadow-sm"
               >
                 <Globe size={16} className="text-primary-600" />
                 <span className="uppercase">{lang}</span>
                 <ChevronDown size={14} className={`transition-transform duration-300 ${showLangMenu ? 'rotate-180' : ''}`} />
               </button>
-
+              
               {showLangMenu && (
                 <div className="absolute right-0 mt-3 w-48 bg-white/95 dark:bg-gray-900/95 backdrop-blur-md rounded-2xl p-2 shadow-2xl border border-gray-100 dark:border-gray-800 animate-fade-in origin-top-right z-[60]">
                   {[
@@ -227,10 +243,7 @@ const App: React.FC = () => {
                   ].map((l) => (
                     <button
                       key={l.id}
-                      onClick={() => {
-                        setLang(l.id as UILang);
-                        setShowLangMenu(false);
-                      }}
+                      onClick={() => { setLang(l.id as UILang); setShowLangMenu(false); }}
                       className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-colors ${
                         lang === l.id ? 'bg-primary-900 text-white' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800'
                       }`}
@@ -246,19 +259,22 @@ const App: React.FC = () => {
         </div>
       </nav>
 
-      <main className="flex-grow w-full max-w-screen-2xl mx-auto px-6 md:px-8 py-10 md:py-16 pb-28 lg:pb-16 relative z-10">
+      <main className="flex-grow w-full max-w-screen-2xl mx-auto px-8 py-12 md:py-20 relative z-10">
+        {/* Mobile Navigation */}
         <div className="lg:hidden fixed bottom-6 left-6 right-6 z-50 mica rounded-[2.5rem] p-3 shadow-2xl flex justify-around items-center border border-white/50 dark:border-white/10 ring-1 ring-black/5">
-          {[
-            { id: AppTab.AudioToText, icon: <Mic size={24} /> },
-            { id: AppTab.TextToAudio, icon: <Volume2 size={24} /> },
-            { id: AppTab.ScreenRecord, icon: <MonitorPlay size={24} /> },
-            { id: AppTab.Converter, icon: <FileInput size={24} /> },
-          ].map((item) => (
-            <button
-              key={item.id}
-              onClick={() => setActiveTab(item.id)}
-              className={`w-13 h-13 rounded-full flex items-center justify-center transition-all duration-300 ${
-                activeTab === item.id ? 'bg-primary-900 text-white shadow-xl scale-110' : 'text-gray-400 hover:text-primary-600'
+           {[
+            { id: AppTab.AudioToText, icon: <Mic size={26} /> },
+            { id: AppTab.TextToAudio, icon: <Volume2 size={26} /> },
+            { id: AppTab.ScreenRecord, icon: <MonitorPlay size={26} /> },
+            { id: AppTab.Converter, icon: <FileInput size={26} /> },
+          ].map(item => (
+            <button 
+              key={item.id} 
+              onClick={() => setActiveTab(item.id)} 
+              className={`w-14 h-14 rounded-full flex items-center justify-center transition-all duration-300 ${
+                activeTab === item.id 
+                  ? 'bg-primary-900 text-white shadow-xl scale-110' 
+                  : 'text-gray-400 hover:text-primary-600'
               }`}
             >
               {item.icon}
@@ -266,19 +282,21 @@ const App: React.FC = () => {
           ))}
         </div>
 
-        <div className="text-center mb-12 md:mb-14 animate-fade-in">
-          <div className="inline-flex items-center gap-2 px-5 py-2 rounded-full bg-primary-50/60 dark:bg-primary-900/20 text-primary-900 dark:text-primary-400 text-[11px] font-black uppercase tracking-[0.22em] mb-6 border border-primary-100 dark:border-primary-800 shadow-sm">
-            <Sparkles size={14} className="text-primary-500" /> AI Audio &amp; Document Suite
+        {/* Hero Section */}
+        <div className="text-center mb-16 md:mb-24 animate-fade-in">
+          <div className="inline-flex items-center gap-2.5 px-6 py-2.5 rounded-full bg-primary-50/50 dark:bg-primary-900/20 text-primary-900 dark:text-primary-400 text-[12px] font-black uppercase tracking-[0.25em] mb-10 border border-primary-100 dark:border-primary-800 shadow-sm">
+            <Sparkles size={16} className="text-primary-500" /> Professional AI Work Suite
           </div>
-          <h1 className="text-3xl md:text-5xl font-black text-gray-900 dark:text-white mb-5 tracking-tight leading-[1.08]">
-            {(t.labels as Record<string, string>)[`heroTitle_${activeTab}`]}
+          <h1 className="text-4xl md:text-7xl font-black text-gray-900 dark:text-white mb-8 tracking-tighter leading-[1.05]">
+            {(t.labels as any)[`heroTitle_${activeTab}`]}
           </h1>
-          <p className="text-gray-500 dark:text-gray-400 max-w-3xl mx-auto text-base md:text-xl leading-relaxed font-normal opacity-90">
-            {(t.labels as Record<string, string>)[`heroDesc_${activeTab}`]}
+          <p className="text-gray-500 dark:text-gray-400 max-w-4xl mx-auto text-lg md:text-2xl leading-relaxed font-normal opacity-90">
+            {(t.labels as any)[`heroDesc_${activeTab}`]}
           </p>
         </div>
 
-        <div className="w-full relative min-h-[540px]">
+        {/* Dynamic Component Content */}
+        <div className="w-full relative min-h-[600px]">
           {activeTab === AppTab.AudioToText && <AudioToText lang={lang} />}
           {activeTab === AppTab.TextToAudio && <TextToAudio lang={lang} />}
           {activeTab === AppTab.ScreenRecord && <ScreenRecorder lang={lang} />}
@@ -286,9 +304,9 @@ const App: React.FC = () => {
         </div>
       </main>
 
-      <footer className="py-10 border-t border-gray-100 dark:border-gray-800 bg-white/40 dark:bg-gray-900/40 backdrop-blur-sm text-center relative z-10">
-        <p className="text-gray-400 dark:text-gray-500 text-[11px] font-black uppercase tracking-[0.4em] opacity-60">
-          © 2027 DATACENTER VPTX • ADVANCED AI SYSTEMS
+      <footer className="py-12 border-t border-gray-100 dark:border-gray-800 bg-white/40 dark:bg-gray-900/40 backdrop-blur-sm text-center relative z-10">
+        <p className="text-gray-400 dark:text-gray-500 text-[11px] font-black uppercase tracking-[0.5em] opacity-60">
+          © 2026 DATACENTER VPTX • ADVANCED AI SYSTEMS
         </p>
       </footer>
     </div>

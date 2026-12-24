@@ -1,110 +1,132 @@
-import { base64ToUint8Array } from '../utils/audioUtils';
 
-export type TranscribeMode = 'full' | 'timestamps' | 'summary';
+import { GoogleGenAI, Modality, Type } from "@google/genai";
+import { base64ToUint8Array, addWavHeader } from "../utils/audioUtils";
 
-export interface SpeechRequestOptions {
-  text: string;
-  voiceName?: string;
-  secondVoiceName?: string;
-  speakerA?: string;
-  speakerB?: string;
-  language?: string;
-  style?: string;
-  mode?: 'single' | 'dialogue';
-  quality?: 'lite' | 'expressive';
-}
-
-export interface SpeechResult {
-  url: string;
-  model: string;
-  cached: boolean;
-}
-
-const isStaticHost = (): boolean => {
-  if (typeof window === 'undefined') return false;
-  const host = window.location.hostname.toLowerCase();
-  return host.endsWith('.github.io') || host.endsWith('.pages.dev') || host.endsWith('.netlify.app');
+const getAI = () => {
+  const customKey = localStorage.getItem('google_api_key');
+  const apiKey = customKey || process.env.GEMINI_API_KEY || "";
+  return new GoogleGenAI({ apiKey });
 };
 
-const getSessionExpiredMessage = (statusLabel: string): string =>
-  isStaticHost()
-    ? `Máy chủ API không hoạt động trên bản lưu trữ tĩnh (${statusLabel}). Vui lòng mở bản ứng dụng trên Cloud Run / AI Studio để sử dụng.`
-    : `Phiên xác thực hoặc cookie trình duyệt tạm thời bị hết hạn / chặn (${statusLabel}). Vui lòng tải lại trang (F5) hoặc nhấn "Mở trong tab mới" rồi thử lại.`;
-
-const parseJsonResponse = async (response: Response) => {
-  if (response.type === 'opaqueredirect' || (response.redirected && response.url.includes('__cookie_check'))) {
-    throw new Error(getSessionExpiredMessage('302'));
+export const transcribeAudio = async (base64Audio: string, mimeType: string): Promise<string> => {
+  try {
+    const ai = getAI();
+    const response = await ai.models.generateContent({
+      model: 'gemini-3-flash-preview',
+      contents: {
+        parts: [{ inlineData: { mimeType, data: base64Audio } }, { text: "Hãy chuyển âm thanh này thành văn bản một cách chính xác." }]
+      }
+    });
+    return response.text || "Không thể tạo bản chép lời.";
+  } catch (error) {
+    console.error("Transcription error:", error);
+    throw error;
   }
+};
 
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    if (response.status === 413 && !data?.error) {
-      throw new Error('Dung lượng file gửi lên quá lớn (413). Vui lòng thử nén hoặc chia nhỏ file.');
+export const generateSpeech = async (text: string, voiceName: string = 'Puck'): Promise<string> => {
+  try {
+    const ai = getAI();
+    const response = await ai.models.generateContent({
+      model: "gemini-2.5-flash-preview-tts",
+      contents: [{ parts: [{ text }] }],
+      config: {
+        responseModalities: [Modality.AUDIO],
+        speechConfig: {
+          voiceConfig: { prebuiltVoiceConfig: { voiceName } },
+        },
+      },
+    });
+    const candidate = response.candidates?.[0];
+    const audioPart = candidate?.content?.parts?.find(part => part.inlineData);
+    const base64Audio = audioPart?.inlineData?.data;
+    if (!base64Audio) throw new Error("Không nhận được dữ liệu âm thanh.");
+    const pcmData = base64ToUint8Array(base64Audio);
+    const wavBuffer = addWavHeader(pcmData, 24000, 1, 16);
+    return URL.createObjectURL(new Blob([wavBuffer], { type: 'audio/wav' }));
+  } catch (error) {
+    console.error("TTS error:", error);
+    throw error;
+  }
+};
+
+export const analyzeDocument = async (base64Data: string, mimeType: string, targetFormat: 'word' | 'excel' | 'ppt'): Promise<string> => {
+  try {
+    const ai = getAI();
+    let prompt = targetFormat === 'excel' ? "Chuyển thành bảng HTML sạch cho Excel." : 
+                 targetFormat === 'word' ? "Tái tạo HTML cho Word." : "Tạo dàn ý slide PPT.";
+    const response = await ai.models.generateContent({
+      model: 'gemini-3-flash-preview',
+      contents: { parts: [{ inlineData: { mimeType, data: base64Data } }, { text: prompt }] }
+    });
+    return (response.text || "").replace(/```html/g, "").replace(/```/g, "");
+  } catch (error) {
+    throw error;
+  }
+};
+
+// Fixed: Added missing fetchNewsFeed implementation using Search Grounding and improved JSON extraction.
+export const fetchNewsFeed = async (): Promise<any> => {
+  try {
+    const ai = getAI();
+    const response = await ai.models.generateContent({
+      model: 'gemini-3-flash-preview',
+      contents: "Tổng hợp 5 tin tức mới nhất về thị trường giày da, túi xách và kinh tế Việt Nam. Trả về định dạng JSON.",
+      config: {
+        tools: [{ googleSearch: {} }],
+        responseMimeType: "application/json",
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            articles: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  category: { type: Type.STRING },
+                  trend: { type: Type.STRING },
+                  title: { type: Type.STRING },
+                  summary: { type: Type.STRING },
+                  source: { type: Type.STRING },
+                  url: { type: Type.STRING },
+                },
+                required: ['category', 'trend', 'title', 'summary', 'source', 'url'],
+              },
+            },
+            market_stats: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  label: { type: Type.STRING },
+                  value: { type: Type.STRING },
+                  change: { type: Type.STRING },
+                },
+                required: ['label', 'value', 'change'],
+              },
+            },
+          },
+          required: ['articles', 'market_stats'],
+        },
+      },
+    });
+
+    let jsonStr = response.text || "{}";
+    
+    // Robust cleanup to ensure we only attempt to parse a JSON object,
+    // as grounding tools might include conversational text or markdown.
+    const startIdx = jsonStr.indexOf('{');
+    const endIdx = jsonStr.lastIndexOf('}');
+    if (startIdx !== -1 && endIdx !== -1) {
+      jsonStr = jsonStr.substring(startIdx, endIdx + 1);
     }
-    if (response.status === 405 && !data?.error) {
-      throw new Error(getSessionExpiredMessage('405'));
-    }
-    throw new Error(data?.error || `Request failed (${response.status})`);
+
+    const data = JSON.parse(jsonStr);
+    const sources = response.candidates?.[0]?.groundingMetadata?.groundingChunks || [];
+    
+    return { data, sources };
+  } catch (error) {
+    console.error("News fetch error:", error);
+    throw error;
   }
-  return data;
-};
-
-const postGeminiApi = async (url: string, body: Record<string, unknown>) => {
-  const response = await fetch(url, {
-    method: 'POST',
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
-  return parseJsonResponse(response);
-};
-
-export const transcribeAudio = async (
-  base64Audio: string,
-  mimeType: string,
-  options?: { prompt?: string; mode?: TranscribeMode; lang?: string; startOffsetSec?: number }
-): Promise<string> => {
-  const data = await postGeminiApi('/api/gemini/transcribe', {
-    base64Audio,
-    mimeType,
-    prompt: options?.prompt,
-    mode: options?.mode || 'full',
-    lang: options?.lang || 'vi',
-    startOffsetSec: options?.startOffsetSec || 0,
-  });
-  return data.text || 'Không thể tạo bản chép lời.';
-};
-
-export const summarizeText = async (text: string, lang: string = 'vi'): Promise<string> => {
-  const data = await postGeminiApi('/api/gemini/summarize', { text, lang });
-  return data.text || '';
-};
-
-export const generateSpeech = async (options: SpeechRequestOptions): Promise<SpeechResult> => {
-  const data = await postGeminiApi('/api/gemini/tts', { ...options });
-  if (!data.audioBase64) {
-    throw new Error('Không nhận được dữ liệu âm thanh.');
-  }
-  const wavBytes = base64ToUint8Array(data.audioBase64);
-  const blob = new Blob([wavBytes], { type: data.mimeType || 'audio/wav' });
-  return {
-    url: URL.createObjectURL(blob),
-    model: data.model || 'gemini-3.8-flash-lite-tts',
-    cached: Boolean(data.cached),
-  };
-};
-
-export const analyzeDocument = async (
-  base64Data: string,
-  mimeType: string,
-  targetFormat: 'word' | 'excel' | 'ppt',
-  lang: string = 'vi'
-): Promise<string> => {
-  const data = await postGeminiApi('/api/gemini/analyze-document', {
-    base64Data,
-    mimeType,
-    targetFormat,
-    lang,
-  });
-  return data.text || '';
 };
