@@ -14,13 +14,17 @@ export const parsePoints = (json: string): Point[] => {
 const MAX_SIDE = 2048;
 
 /** Applies camera rotation and limits the size, so dots line up with what is shown. */
-export const prepareImage = async (file: File): Promise<File> => {
+export const prepareImage = async (file: File, maxSide = MAX_SIDE): Promise<File> => {
   const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
-  const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
+  const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(bitmap.width * scale);
   canvas.height = Math.round(bitmap.height * scale);
-  canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  const context = canvas.getContext('2d')!;
+  // Transparent pixels would otherwise turn black in JPEG
+  context.fillStyle = '#fff';
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
   bitmap.close();
   const blob = await new Promise<Blob>((resolve, reject) =>
     canvas.toBlob(b => (b ? resolve(b) : reject(new Error('FILE_FAILED'))), 'image/jpeg', 0.92));

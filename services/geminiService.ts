@@ -1,6 +1,7 @@
 
-import { GoogleGenAI, Modality, Type } from "@google/genai";
-import { base64ToUint8Array, addWavHeader } from "../utils/audioUtils";
+import { GoogleGenAI, Modality, Type, ThinkingLevel, GenerateContentConfig, Part } from "@google/genai";
+import { base64ToUint8Array, addWavHeader, blobToBase64 } from "../utils/audioUtils";
+import { prepareImage } from "../utils/counting";
 import { availableKeys, withKeys } from "../utils/apiKeys";
 
 const getAI = () => new GoogleGenAI({ apiKey: availableKeys()[0] ?? '' });
@@ -56,31 +57,45 @@ const withRetry = async <T>(task: () => Promise<T>, options: ProcessOptions, wai
 };
 
 // Uploads through the Files API so large files are never turned into one huge base64 string
-// Uploaded files belong to the key's project, so switching keys means uploading again
-const processFile = (file: Blob, mimeType: string, prompt: string, options: ProcessOptions, responseMimeType?: string): Promise<ProcessResult> =>
-  withKeys((apiKey, isLast) => processWithKey(apiKey, isLast, file, mimeType, prompt, options, responseMimeType), options.signal);
+// Larger files go through the Files API; smaller ones travel inside the request, which is much faster
+const INLINE_LIMIT = 14 * 1024 * 1024;
+const SHRINK_ABOVE = 600 * 1024;
 
-const processWithKey = async (apiKey: string, isLast: boolean, file: Blob, mimeType: string, prompt: string, options: ProcessOptions, responseMimeType?: string): Promise<ProcessResult> => {
+// Reading and transcribing need little reasoning, and less of it answers much sooner
+const FAST: GenerateContentConfig = { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } };
+
+const processFile = async (file: Blob, mimeType: string, prompt: string, options: ProcessOptions, config: GenerateContentConfig = FAST): Promise<ProcessResult> => {
+  options.onStage?.('uploading');
+  if (mimeType.startsWith('image/') && file.size > SHRINK_ABOVE) {
+    file = await prepareImage(file as File, 2560);
+    mimeType = 'image/jpeg';
+  }
+  const inline: Part | null = file.size <= INLINE_LIMIT ? { inlineData: { mimeType, data: await blobToBase64(file) } } : null;
+  return withKeys((apiKey, isLast) => processWithKey(apiKey, isLast, file, mimeType, inline, prompt, options, config), options.signal);
+};
+
+// Uploaded files belong to the key's project, so switching keys means uploading again
+const processWithKey = async (apiKey: string, isLast: boolean, file: Blob, mimeType: string, inline: Part | null, prompt: string, options: ProcessOptions, config: GenerateContentConfig): Promise<ProcessResult> => {
   const ai = new GoogleGenAI({ apiKey });
   const { signal, onStage, onText } = options;
 
-  onStage?.('uploading');
-  let uploaded = await withRetry(() => ai.files.upload({ file, config: { mimeType, abortSignal: signal } }), options, isLast);
+  let uploaded = inline ? null : await withRetry(() => ai.files.upload({ file, config: { mimeType, abortSignal: signal } }), options, isLast);
 
   try {
     onStage?.('processing');
-    while (uploaded.state === 'PROCESSING') {
+    while (uploaded?.state === 'PROCESSING') {
       await wait(3000, signal);
       uploaded = await ai.files.get({ name: uploaded.name! });
     }
-    if (uploaded.state === 'FAILED') throw new Error('FILE_FAILED');
+    if (uploaded?.state === 'FAILED') throw new Error('FILE_FAILED');
+    const source: Part = inline ?? { fileData: { fileUri: uploaded!.uri!, mimeType: uploaded!.mimeType! } };
 
     return await withRetry(async () => {
       onStage?.('processing');
       const stream = await ai.models.generateContentStream({
         model: 'gemini-3-flash-preview',
-        contents: { parts: [{ fileData: { fileUri: uploaded.uri!, mimeType: uploaded.mimeType! } }, { text: prompt }] },
-        config: { abortSignal: signal, responseMimeType },
+        contents: { parts: [source, { text: prompt }] },
+        config: { ...config, abortSignal: signal },
       });
       let text = '';
       let finishReason = '';
@@ -95,7 +110,7 @@ const processWithKey = async (apiKey: string, isLast: boolean, file: Blob, mimeT
     }, options, isLast);
   } finally {
     // Best effort: Gemini also deletes uploads by itself after 48 hours
-    ai.files.delete({ name: uploaded.name! }).catch(() => {});
+    if (uploaded) ai.files.delete({ name: uploaded.name! }).catch(() => {});
   }
 };
 
@@ -136,7 +151,7 @@ export const extractText = (file: Blob, options: ProcessOptions = {}): Promise<P
   processFile(file, resolveMimeType(file), 'Trích xuất toàn bộ chữ trong tài liệu này, giữ nguyên ngôn ngữ, thứ tự đọc và xuống dòng. Mọi bảng phải viết dạng bảng Markdown (các cột ngăn bằng ký tự |), giữ đúng số cột và để trống ô không có dữ liệu, kể cả dòng tổng cộng. Phần ngoài bảng viết chữ thường, không dùng ký hiệu markdown khác. Chỉ trả về nội dung đọc được, không thêm lời dẫn.', options);
 
 export const countObjects = (image: Blob, target: string, options: ProcessOptions = {}): Promise<ProcessResult> =>
-  processFile(image, 'image/jpeg', `Point to every single "${target}" in the image, including partly hidden ones, going row by row so none is skipped or repeated. Answer as JSON: [{"point": [y, x]}] with coordinates normalized to 0-1000, one point at the centre of each item.`, options, 'application/json');
+  processFile(image, 'image/jpeg', `Point to every single "${target}" in the image, including partly hidden ones, going row by row so none is skipped or repeated. Answer as JSON: [{"point": [y, x]}] with coordinates normalized to 0-1000, one point at the centre of each item.`, options, { responseMimeType: 'application/json' });
 
 // Fixed: Added missing fetchNewsFeed implementation using Search Grounding and improved JSON extraction.
 export const fetchNewsFeed = async (): Promise<any> => {
