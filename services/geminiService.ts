@@ -1,12 +1,9 @@
 
 import { GoogleGenAI, Modality, Type } from "@google/genai";
 import { base64ToUint8Array, addWavHeader } from "../utils/audioUtils";
+import { availableKeys, withKeys } from "../utils/apiKeys";
 
-const getAI = () => {
-  const customKey = localStorage.getItem('google_api_key');
-  const apiKey = customKey || process.env.GEMINI_API_KEY || "";
-  return new GoogleGenAI({ apiKey });
-};
+const getAI = () => new GoogleGenAI({ apiKey: availableKeys()[0] ?? '' });
 
 export type Stage = 'uploading' | 'processing' | 'retrying';
 
@@ -44,12 +41,13 @@ const wait = (ms: number, signal?: AbortSignal) =>
 
 const RETRY_DELAYS = [5000, 20000];
 
-const withRetry = async <T>(task: () => Promise<T>, options: ProcessOptions): Promise<T> => {
+const withRetry = async <T>(task: () => Promise<T>, options: ProcessOptions, waitOnQuota = true): Promise<T> => {
   for (let attempt = 0; ; attempt++) {
     try {
       return await task();
     } catch (error: any) {
-      const retryable = [429, 500, 502, 503, 504].includes(error?.status);
+      // With another key left, a quota error switches keys at once instead of waiting
+      const retryable = [500, 502, 503, 504].includes(error?.status) || (error?.status === 429 && waitOnQuota);
       if (!retryable || attempt >= RETRY_DELAYS.length || options.signal?.aborted) throw error;
       options.onStage?.('retrying');
       await wait(RETRY_DELAYS[attempt], options.signal);
@@ -58,12 +56,16 @@ const withRetry = async <T>(task: () => Promise<T>, options: ProcessOptions): Pr
 };
 
 // Uploads through the Files API so large files are never turned into one huge base64 string
-const processFile = async (file: Blob, mimeType: string, prompt: string, options: ProcessOptions, responseMimeType?: string): Promise<ProcessResult> => {
-  const ai = getAI();
+// Uploaded files belong to the key's project, so switching keys means uploading again
+const processFile = (file: Blob, mimeType: string, prompt: string, options: ProcessOptions, responseMimeType?: string): Promise<ProcessResult> =>
+  withKeys((apiKey, isLast) => processWithKey(apiKey, isLast, file, mimeType, prompt, options, responseMimeType), options.signal);
+
+const processWithKey = async (apiKey: string, isLast: boolean, file: Blob, mimeType: string, prompt: string, options: ProcessOptions, responseMimeType?: string): Promise<ProcessResult> => {
+  const ai = new GoogleGenAI({ apiKey });
   const { signal, onStage, onText } = options;
 
   onStage?.('uploading');
-  let uploaded = await withRetry(() => ai.files.upload({ file, config: { mimeType, abortSignal: signal } }), options);
+  let uploaded = await withRetry(() => ai.files.upload({ file, config: { mimeType, abortSignal: signal } }), options, isLast);
 
   try {
     onStage?.('processing');
@@ -90,7 +92,7 @@ const processFile = async (file: Blob, mimeType: string, prompt: string, options
       }
       if (!text) throw new Error('EMPTY_RESULT');
       return { text, truncated: finishReason === 'MAX_TOKENS' };
-    }, options);
+    }, options, isLast);
   } finally {
     // Best effort: Gemini also deletes uploads by itself after 48 hours
     ai.files.delete({ name: uploaded.name! }).catch(() => {});
@@ -101,8 +103,7 @@ export const transcribeAudio = (file: Blob, options: ProcessOptions = {}): Promi
   processFile(file, resolveMimeType(file), 'Hãy chuyển âm thanh này thành văn bản một cách chính xác. Chỉ trả về nội dung nghe được, không thêm lời dẫn.', options);
 export const generateSpeech = async (text: string, voiceName: string = 'Puck'): Promise<string> => {
   try {
-    const ai = getAI();
-    const response = await ai.models.generateContent({
+    const response = await withKeys(apiKey => new GoogleGenAI({ apiKey }).models.generateContent({
       model: "gemini-2.5-flash-preview-tts",
       contents: [{ parts: [{ text }] }],
       config: {
@@ -111,7 +112,7 @@ export const generateSpeech = async (text: string, voiceName: string = 'Puck'): 
           voiceConfig: { prebuiltVoiceConfig: { voiceName } },
         },
       },
-    });
+    }));
     const candidate = response.candidates?.[0];
     const audioPart = candidate?.content?.parts?.find(part => part.inlineData);
     const base64Audio = audioPart?.inlineData?.data;

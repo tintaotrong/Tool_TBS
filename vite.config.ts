@@ -6,7 +6,8 @@ import tailwindcss from '@tailwindcss/vite';
 export default defineConfig(({ mode }) => {
     const env = loadEnv(mode, '.', '');
     // Default key baked into the bundle by the owner's choice; it is publicly readable
-    const defaultKey = env.GEMINI_API_KEY || '';
+    // GEMINI_API_KEYS holds optional backup keys, used when the first one hits its limit
+    const defaultKey = [env.GEMINI_API_KEY, env.GEMINI_API_KEYS].filter(Boolean).join(',');
     return {
       // GitHub Pages serves this project from a subfolder
       base: '/Tool_TBS/',
