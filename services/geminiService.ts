@@ -8,22 +8,97 @@ const getAI = () => {
   return new GoogleGenAI({ apiKey });
 };
 
-export const transcribeAudio = async (base64Audio: string, mimeType: string): Promise<string> => {
-  try {
-    const ai = getAI();
-    const response = await ai.models.generateContent({
-      model: 'gemini-3-flash-preview',
-      contents: {
-        parts: [{ inlineData: { mimeType, data: base64Audio } }, { text: "Hãy chuyển âm thanh này thành văn bản một cách chính xác." }]
-      }
-    });
-    return response.text || "Không thể tạo bản chép lời.";
-  } catch (error) {
-    console.error("Transcription error:", error);
-    throw error;
+export type Stage = 'uploading' | 'processing' | 'retrying';
+
+export interface ProcessOptions {
+  signal?: AbortSignal;
+  onStage?: (stage: Stage) => void;
+  onText?: (textSoFar: string) => void;
+}
+
+export interface ProcessResult {
+  text: string;
+  truncated: boolean;
+}
+
+// Browsers report some types (e.g. .m4a) in ways Gemini does not accept
+const MIME_BY_EXTENSION: Record<string, string> = {
+  m4a: 'audio/mp4', mp3: 'audio/mpeg', wav: 'audio/wav', aac: 'audio/aac', ogg: 'audio/ogg',
+  flac: 'audio/flac', webm: 'audio/webm', mp4: 'video/mp4', pdf: 'application/pdf',
+  png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp',
+};
+
+export const resolveMimeType = (file: Blob & { name?: string }): string => {
+  if (file.type.startsWith('video/')) return file.type.split(';')[0];
+  const extension = file.name?.split('.').pop()?.toLowerCase() ?? '';
+  return MIME_BY_EXTENSION[extension] || file.type.split(';')[0] || 'application/octet-stream';
+};
+
+const wait = (ms: number, signal?: AbortSignal) =>
+  new Promise<void>((resolve, reject) => {
+    if (signal?.aborted) return reject(new DOMException('Aborted', 'AbortError'));
+    const onAbort = () => { clearTimeout(timer); reject(new DOMException('Aborted', 'AbortError')); };
+    const timer = setTimeout(() => { signal?.removeEventListener('abort', onAbort); resolve(); }, ms);
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+
+const RETRY_DELAYS = [5000, 20000];
+
+const withRetry = async <T>(task: () => Promise<T>, options: ProcessOptions): Promise<T> => {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await task();
+    } catch (error: any) {
+      const retryable = [429, 500, 502, 503, 504].includes(error?.status);
+      if (!retryable || attempt >= RETRY_DELAYS.length || options.signal?.aborted) throw error;
+      options.onStage?.('retrying');
+      await wait(RETRY_DELAYS[attempt], options.signal);
+    }
   }
 };
 
+// Uploads through the Files API so large files are never turned into one huge base64 string
+const processFile = async (file: Blob, mimeType: string, prompt: string, options: ProcessOptions): Promise<ProcessResult> => {
+  const ai = getAI();
+  const { signal, onStage, onText } = options;
+
+  onStage?.('uploading');
+  let uploaded = await withRetry(() => ai.files.upload({ file, config: { mimeType, abortSignal: signal } }), options);
+
+  try {
+    onStage?.('processing');
+    while (uploaded.state === 'PROCESSING') {
+      await wait(3000, signal);
+      uploaded = await ai.files.get({ name: uploaded.name! });
+    }
+    if (uploaded.state === 'FAILED') throw new Error('FILE_FAILED');
+
+    return await withRetry(async () => {
+      onStage?.('processing');
+      const stream = await ai.models.generateContentStream({
+        model: 'gemini-3-flash-preview',
+        contents: { parts: [{ fileData: { fileUri: uploaded.uri!, mimeType: uploaded.mimeType! } }, { text: prompt }] },
+        config: { abortSignal: signal },
+      });
+      let text = '';
+      let finishReason = '';
+      for await (const chunk of stream) {
+        if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+        text += chunk.text ?? '';
+        finishReason = chunk.candidates?.[0]?.finishReason ?? finishReason;
+        onText?.(text);
+      }
+      if (!text) throw new Error('EMPTY_RESULT');
+      return { text, truncated: finishReason === 'MAX_TOKENS' };
+    }, options);
+  } finally {
+    // Best effort: Gemini also deletes uploads by itself after 48 hours
+    ai.files.delete({ name: uploaded.name! }).catch(() => {});
+  }
+};
+
+export const transcribeAudio = (file: Blob, options: ProcessOptions = {}): Promise<ProcessResult> =>
+  processFile(file, resolveMimeType(file), 'Hãy chuyển âm thanh này thành văn bản một cách chính xác.', options);
 export const generateSpeech = async (text: string, voiceName: string = 'Puck'): Promise<string> => {
   try {
     const ai = getAI();
@@ -50,21 +125,12 @@ export const generateSpeech = async (text: string, voiceName: string = 'Puck'): 
   }
 };
 
-export const analyzeDocument = async (base64Data: string, mimeType: string, targetFormat: 'word' | 'excel' | 'ppt'): Promise<string> => {
-  try {
-    const ai = getAI();
-    let prompt = targetFormat === 'excel' ? "Chuyển thành bảng HTML sạch cho Excel." : 
+export const analyzeDocument = async (file: Blob, targetFormat: 'word' | 'excel' | 'ppt', options: ProcessOptions = {}): Promise<ProcessResult> => {
+  const prompt = targetFormat === 'excel' ? "Chuyển thành bảng HTML sạch cho Excel." :
                  targetFormat === 'word' ? "Tái tạo HTML cho Word." : "Tạo dàn ý slide PPT.";
-    const response = await ai.models.generateContent({
-      model: 'gemini-3-flash-preview',
-      contents: { parts: [{ inlineData: { mimeType, data: base64Data } }, { text: prompt }] }
-    });
-    return (response.text || "").replace(/```html/g, "").replace(/```/g, "");
-  } catch (error) {
-    throw error;
-  }
+  const result = await processFile(file, resolveMimeType(file), prompt, options);
+  return { ...result, text: result.text.replace(/```html/g, "").replace(/```/g, "") };
 };
-
 // Fixed: Added missing fetchNewsFeed implementation using Search Grounding and improved JSON extraction.
 export const fetchNewsFeed = async (): Promise<any> => {
   try {

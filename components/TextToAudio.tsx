@@ -3,6 +3,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { Download, Sparkles, AlertCircle, Quote, Info, Headphones, Check } from 'lucide-react';
 import { VOICE_OPTIONS, LANGUAGES, UILang, TRANSLATIONS } from '../types';
 import { generateSpeech } from '../services/geminiService';
+import { describeError } from '../utils/errors';
 
 interface Props { lang: UILang }
 
@@ -38,7 +39,7 @@ const TextToAudio: React.FC<Props> = ({ lang }) => {
       const url = await generateSpeech(text, selectedVoice);
       setAudioUrl(url);
     } catch (err: any) {
-      setError(err.message || "Failed to generate audio.");
+      setError(describeError(err, t.labels));
     } finally {
       setIsLoading(false);
     }

@@ -297,10 +297,11 @@ const App: React.FC = () => {
 
         {/* Dynamic Component Content */}
         <div className="w-full relative min-h-[600px]">
-          {activeTab === AppTab.AudioToText && <AudioToText lang={lang} />}
-          {activeTab === AppTab.TextToAudio && <TextToAudio lang={lang} />}
-          {activeTab === AppTab.ScreenRecord && <ScreenRecorder lang={lang} />}
-          {activeTab === AppTab.Converter && <FileConverter lang={lang} />}
+          {/* All tabs stay mounted so switching never loses files, results or running work */}
+          <div hidden={activeTab !== AppTab.AudioToText}><AudioToText lang={lang} /></div>
+          <div hidden={activeTab !== AppTab.TextToAudio}><TextToAudio lang={lang} /></div>
+          <div hidden={activeTab !== AppTab.ScreenRecord}><ScreenRecorder lang={lang} /></div>
+          <div hidden={activeTab !== AppTab.Converter}><FileConverter lang={lang} /></div>
         </div>
       </main>
 

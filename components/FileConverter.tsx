@@ -1,70 +1,33 @@
 
 import React, { useState } from 'react';
-import { Upload, FileText, FileSpreadsheet, Presentation, Check, Download, AlertCircle, FileType, CheckCircle } from 'lucide-react';
-import Button from './Button';
+import { Upload, FileText, FileSpreadsheet, Presentation, Check, Download, FileType, Square } from 'lucide-react';
+import FileDrop from './FileDrop';
+import QueueList from './QueueList';
 import { analyzeDocument } from '../services/geminiService';
-import { blobToBase64 } from '../utils/audioUtils';
+import { useFileQueue, QueueItem } from '../utils/useFileQueue';
+import { baseName, downloadFile, wrapOfficeHtml } from '../utils/download';
 import { UILang, TRANSLATIONS } from '../types';
 
 type TargetFormat = 'word' | 'excel' | 'ppt';
 interface Props { lang: UILang }
 
 const FileConverter: React.FC<Props> = ({ lang }) => {
-  const [file, setFile] = useState<File | null>(null);
   const [targetFormat, setTargetFormat] = useState<TargetFormat>('word');
-  const [isLoading, setIsLoading] = useState(false);
-  const [result, setResult] = useState<string>('');
-  const [error, setError] = useState<string | null>(null);
+  const queue = useFileQueue((file, options) => analyzeDocument(file, targetFormat, options), targetFormat);
 
   const t = TRANSLATIONS[lang];
+  const done = queue.items.filter(i => i.status === 'done');
+  const hasWaiting = queue.items.some(i => i.status === 'waiting');
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files[0]) {
-      setFile(e.target.files[0]);
-      setResult('');
-      setError(null);
-    }
+  const handleDownload = (item: QueueItem) => {
+    const name = baseName(item.file.name);
+    if (item.tag === 'excel') downloadFile(`${name}.xls`, wrapOfficeHtml(item.text), 'application/vnd.ms-excel');
+    else if (item.tag === 'word') downloadFile(`${name}.doc`, wrapOfficeHtml(item.text), 'application/msword');
+    else downloadFile(`${name}.txt`, item.text, 'text/plain');
   };
 
-  const handleConvert = async () => {
-    if (!file) return;
-    setIsLoading(true);
-    setError(null);
-    setResult('');
-    try {
-      const base64 = await blobToBase64(file);
-      const convertedText = await analyzeDocument(base64, file.type, targetFormat);
-      setResult(convertedText);
-    } catch (err: any) {
-      setError(err.message || "Conversion failed.");
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const handleDownload = () => {
-    if (!result) return;
-    let mimeType = 'text/plain';
-    let extension = 'txt';
-    let content = result;
-
-    if (targetFormat === 'excel') {
-      mimeType = 'application/vnd.ms-excel';
-      extension = 'xls';
-      content = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40"><head><meta http-equiv="Content-Type" content="text/html; charset=utf-8"></head><body>${result}</body></html>`;
-    } else if (targetFormat === 'word') {
-      mimeType = 'application/msword';
-      extension = 'doc';
-      content = `<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'><head><meta charset='utf-8'></head><body>${result}</body></html>`;
-    }
-
-    const blob = new Blob([content], { type: mimeType });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `VPTX_AI_Converted_${Date.now()}.${extension}`;
-    link.click();
-  };
+  // Browsers drop downloads fired in the same instant, so space them out
+  const downloadAll = () => done.forEach((item, index) => setTimeout(() => handleDownload(item), index * 400));
 
   return (
     <div className="max-w-screen-xl mx-auto space-y-12 animate-fade-in px-4">
@@ -76,22 +39,18 @@ const FileConverter: React.FC<Props> = ({ lang }) => {
             </div>
             {t.labels.convStep1}
           </h3>
-          <div className="relative flex-grow">
-            <input type="file" accept="image/*,application/pdf" onChange={handleFileChange} className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10" />
-            <div className={`border-2 border-dashed rounded-[2rem] p-10 text-center transition-all h-full flex flex-col items-center justify-center min-h-[300px] ${file ? 'border-primary-900 bg-primary-50/20 dark:bg-primary-900/10 shadow-inner' : 'border-gray-200 dark:border-gray-700 hover:border-primary-200 hover:bg-primary-50/10 dark:hover:bg-primary-900/5'}`}>
-              {file ? (
-                 <div className="text-primary-900 dark:text-primary-400 flex flex-col items-center animate-fade-in">
-                   <FileType size={64} className="mb-4 text-primary-900 dark:text-primary-400" />
-                   <span className="truncate max-w-[240px] font-black text-base">{file.name}</span>
-                   <span className="text-[10px] uppercase font-bold text-gray-400 dark:text-gray-500 mt-2">{(file.size / 1024 / 1024).toFixed(2)} MB</span>
-                 </div>
-              ) : (
-                <div className="space-y-4">
-                  <div className="w-16 h-16 bg-gray-50 dark:bg-gray-800 rounded-full flex items-center justify-center mx-auto mb-4 border border-gray-100 dark:border-gray-700"><Upload size={24} className="text-gray-300 dark:text-gray-600" /></div>
-                  <p className="text-sm text-gray-400 dark:text-gray-500 font-bold uppercase tracking-widest">{t.labels.uploadArea}</p>
-                </div>
-              )}
+          <FileDrop
+            accept="image/*,application/pdf,.pdf"
+            onFiles={queue.add}
+            className="border-2 border-dashed rounded-[2rem] border-gray-200 dark:border-gray-700 hover:border-primary-200 hover:bg-primary-50/10 transition-all"
+          >
+            <div className="p-10 text-center flex flex-col items-center justify-center min-h-[220px] space-y-4">
+              <Upload size={32} className="text-gray-400 dark:text-gray-600" />
+              <p className="text-sm text-gray-500 font-bold uppercase tracking-widest">{t.labels.multiHint}</p>
             </div>
+          </FileDrop>
+          <div className="mt-6">
+            <QueueList items={queue.items} labels={t.labels} onDownload={handleDownload} onRetry={queue.retry} onRemove={queue.remove} />
           </div>
         </div>
 
@@ -104,9 +63,9 @@ const FileConverter: React.FC<Props> = ({ lang }) => {
           </h3>
           <div className="space-y-5 flex-grow">
             {[
-              { id: 'word', icon: <FileText />, label: 'Microsoft Word', desc: 'Preserve tables & layout', color: 'blue' },
-              { id: 'excel', icon: <FileSpreadsheet />, label: 'Microsoft Excel', desc: 'Extract data grid', color: 'emerald' },
-              { id: 'ppt', icon: <Presentation />, label: 'PowerPoint Outline', desc: 'Generate slide deck ideas', color: 'orange' }
+              { id: 'word', icon: <FileText />, label: 'Microsoft Word', desc: 'Preserve tables & layout' },
+              { id: 'excel', icon: <FileSpreadsheet />, label: 'Microsoft Excel', desc: 'Extract data grid' },
+              { id: 'ppt', icon: <Presentation />, label: 'PowerPoint Outline', desc: 'Generate slide deck ideas' }
             ].map((f) => (
               <button
                 key={f.id}
@@ -124,42 +83,30 @@ const FileConverter: React.FC<Props> = ({ lang }) => {
               </button>
             ))}
           </div>
-          <button 
-            onClick={handleConvert} 
-            disabled={!file || isLoading} 
-            className={`mt-10 h-16 w-full rounded-2xl font-black text-base shadow-xl transition-all flex items-center justify-center gap-3 ${
-              !file || isLoading ? 'bg-gray-200 dark:bg-gray-800 text-gray-400 dark:text-gray-600' : 'bg-primary-900 text-white hover:bg-primary-800 shadow-primary-900/10'
-            }`}
-          >
-            {isLoading ? <div className="w-5 h-5 border-2 border-white/20 border-t-white rounded-full animate-spin"></div> : null}
-            <span>{t.labels.startBtn.toUpperCase()}</span>
-          </button>
+
+          {queue.isRunning ? (
+            <button onClick={queue.cancel} className="mt-10 h-16 w-full rounded-2xl font-black text-base bg-red-700 hover:bg-red-800 text-white flex items-center justify-center gap-3">
+              <Square size={20} />
+              <span>{t.labels.cancelBtn.toUpperCase()} ({done.length}/{queue.items.length})</span>
+            </button>
+          ) : (
+            <button
+              onClick={queue.run}
+              disabled={!hasWaiting}
+              className={`mt-10 h-16 w-full rounded-2xl font-black text-base shadow-xl transition-all flex items-center justify-center gap-3 ${
+                !hasWaiting ? 'bg-gray-200 dark:bg-gray-800 text-gray-400 dark:text-gray-600' : 'bg-primary-900 text-white hover:bg-primary-800 shadow-primary-900/10'
+              }`}
+            >
+              <span>{t.labels.startBtn.toUpperCase()}</span>
+            </button>
+          )}
+          {done.length > 1 && (
+            <button onClick={downloadAll} className="mt-4 h-12 w-full rounded-2xl card-premium font-black text-xs uppercase flex items-center justify-center gap-2">
+              <Download size={16} /> {t.labels.downloadAll}
+            </button>
+          )}
         </div>
       </div>
-
-      {result && (
-        <div className="bg-white dark:bg-gray-900 rounded-[3rem] shadow-2xl border border-primary-100 dark:border-primary-800 p-12 text-center max-w-2xl mx-auto animate-slide-up">
-          <div className="w-24 h-24 bg-primary-50 dark:bg-primary-900/20 text-primary-900 dark:text-primary-400 rounded-full flex items-center justify-center mx-auto mb-8 shadow-inner ring-4 ring-primary-100 dark:ring-primary-900/30">
-            <CheckCircle size={56} />
-          </div>
-          <h3 className="text-4xl font-black text-gray-900 dark:text-white mb-4 tracking-tighter">{t.labels.complete}</h3>
-          <p className="text-gray-500 dark:text-gray-400 font-medium mb-10">Your document has been processed successfully.</p>
-          <button 
-            onClick={handleDownload} 
-            className="w-full h-16 bg-primary-900 text-white rounded-3xl text-base font-black shadow-2xl hover:bg-primary-800 flex items-center justify-center gap-3 transition-all"
-          >
-            <Download size={24} />
-            <span>{t.labels.downloadBtn.toUpperCase()}</span>
-          </button>
-        </div>
-      )}
-
-      {error && (
-        <div className="bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-400 p-8 rounded-3xl flex items-center gap-6 border border-red-100 dark:border-red-900/30 animate-fade-in max-w-2xl mx-auto">
-          <AlertCircle size={28} />
-          <p className="text-base font-bold uppercase tracking-tight">{error}</p>
-        </div>
-      )}
     </div>
   );
 };

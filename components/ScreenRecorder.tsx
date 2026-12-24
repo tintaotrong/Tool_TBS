@@ -3,7 +3,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { MonitorPlay, Square, Download, FileText, AlertCircle, Video, Check, Copy, Sparkles, Wand2 } from 'lucide-react';
 import Button from './Button';
 import { transcribeAudio } from '../services/geminiService';
-import { blobToBase64 } from '../utils/audioUtils';
+import { describeError, isAbort } from '../utils/errors';
 import { UILang, TRANSLATIONS } from '../types';
 
 interface Props { lang: UILang }
@@ -23,6 +23,8 @@ const ScreenRecorder: React.FC<Props> = ({ lang }) => {
   const chunksRef = useRef<Blob[]>([]);
   const timerRef = useRef<number | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+  const [stage, setStage] = useState<string>('');
 
   useEffect(() => {
     return () => {
@@ -72,14 +74,17 @@ const ScreenRecorder: React.FC<Props> = ({ lang }) => {
     if (!recordingBlob) return;
     setIsLoading(true);
     setError(null);
+    const controller = new AbortController();
+    abortRef.current = controller;
     try {
-      const base64 = await blobToBase64(recordingBlob);
-      const result = await transcribeAudio(base64, 'video/webm');
-      setTranscript(result);
+      const result = await transcribeAudio(recordingBlob, { signal: controller.signal, onStage: setStage, onText: setTranscript });
+      setTranscript(result.text);
+      if (result.truncated) setError(t.labels.truncatedNote);
     } catch (err: any) {
-      setError("Analysis Error: " + err.message);
+      if (!isAbort(err)) setError(describeError(err, t.labels));
     } finally {
       setIsLoading(false);
+      setStage('');
     }
   };
 
@@ -129,7 +134,7 @@ const ScreenRecorder: React.FC<Props> = ({ lang }) => {
             )}
             {videoUrl && !isRecording && (
               <div className="space-y-4">
-                <button onClick={() => { setVideoUrl(null); setTranscript(''); }} className="w-full h-14 rounded-2xl font-black text-xs uppercase text-gray-400 dark:text-gray-500 hover:text-primary-900 dark:hover:text-primary-400 transition-colors border border-transparent hover:border-primary-100 dark:hover:border-primary-800">
+                <button onClick={() => { abortRef.current?.abort(); setVideoUrl(null); setTranscript(''); }} className="w-full h-14 rounded-2xl font-black text-xs uppercase text-gray-400 dark:text-gray-500 hover:text-primary-900 dark:hover:text-primary-400 transition-colors border border-transparent hover:border-primary-100 dark:hover:border-primary-800">
                   {t.labels.reRecord}
                 </button>
                 <a href={videoUrl} download="VPTX_Meeting.webm" className="flex items-center justify-center gap-3 w-full h-16 bg-gray-900 dark:bg-gray-800 text-white rounded-3xl font-black text-sm uppercase shadow-2xl hover:bg-black dark:hover:bg-gray-700 transition-all">
@@ -154,13 +159,24 @@ const ScreenRecorder: React.FC<Props> = ({ lang }) => {
                  }`}
                >
                   {isLoading ? <div className="w-4 h-4 border-2 border-white/20 border-t-white rounded-full animate-spin"></div> : <Wand2 size={18} />}
-                  <span>{t.labels.analyzeMeeting}</span>
+                  <span>{stage ? t.labels[`stage_${stage}`] : t.labels.analyzeMeeting}</span>
                </button>
+               {isLoading && (
+                 <button onClick={() => abortRef.current?.abort()} className="text-xs font-black uppercase tracking-widest text-red-700 dark:text-red-400 hover:underline">
+                   {t.labels.cancelBtn}
+                 </button>
+               )}
             </div>
           )}
         </div>
 
         <div className="lg:col-span-8 space-y-10">
+          {error && (
+            <div className="bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-400 p-6 rounded-3xl flex items-center gap-4 border border-red-100 dark:border-red-900/30">
+              <AlertCircle size={22} />
+              <p className="text-base font-bold">{error}</p>
+            </div>
+          )}
           {videoUrl ? (
             <div className="bg-black rounded-[3rem] overflow-hidden shadow-2xl border-4 border-white/20 dark:border-white/10 aspect-video ring-1 ring-black/10">
               <video src={videoUrl} controls className="w-full h-full" />

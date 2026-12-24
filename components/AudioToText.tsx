@@ -1,58 +1,35 @@
 
 import React, { useState } from 'react';
-import { Upload, FileAudio, Copy, Check, AlertCircle, Mic2, Sparkles, Wand2 } from 'lucide-react';
+import { FileAudio, Upload, Copy, Check, Mic2, Sparkles, Wand2, Download, Square } from 'lucide-react';
 import AudioRecorder from './AudioRecorder';
-import Button from './Button';
+import FileDrop from './FileDrop';
+import QueueList from './QueueList';
 import { transcribeAudio } from '../services/geminiService';
-import { blobToBase64 } from '../utils/audioUtils';
+import { useFileQueue, QueueItem } from '../utils/useFileQueue';
+import { baseName, downloadFile, escapeHtml, wrapOfficeHtml } from '../utils/download';
 import { UILang, TRANSLATIONS } from '../types';
 
 interface Props { lang: UILang }
 
 const AudioToText: React.FC<Props> = ({ lang }) => {
-  const [file, setFile] = useState<File | null>(null);
-  const [recordedBlob, setRecordedBlob] = useState<Blob | null>(null);
-  const [transcript, setTranscript] = useState<string>('');
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<number | undefined>();
   const [copied, setCopied] = useState(false);
+  const queue = useFileQueue(transcribeAudio);
 
   const t = TRANSLATIONS[lang];
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files[0]) {
-      setFile(e.target.files[0]);
-      setRecordedBlob(null);
-      setTranscript('');
-      setError(null);
-    }
-  };
+  // Show the clicked file, otherwise the one being processed, otherwise the latest result
+  const selected =
+    queue.items.find(i => i.id === selectedId) ??
+    queue.items.find(i => i.status === 'uploading' || i.status === 'processing') ??
+    [...queue.items].reverse().find(i => i.text);
+  const transcript = selected?.text ?? '';
+  const done = queue.items.filter(i => i.status === 'done');
+  const hasWaiting = queue.items.some(i => i.status === 'waiting');
 
   const handleRecordingComplete = (blob: Blob) => {
-    setRecordedBlob(blob);
-    setFile(null);
-    setTranscript('');
-    setError(null);
-  };
-
-  const handleTranscribe = async () => {
-    const audioSource = file || recordedBlob;
-    if (!audioSource) return;
-
-    setIsLoading(true);
-    setError(null);
-    setTranscript('');
-
-    try {
-      const base64 = await blobToBase64(audioSource);
-      const mimeType = file ? file.type : 'audio/webm';
-      const result = await transcribeAudio(base64, mimeType);
-      setTranscript(result);
-    } catch (err: any) {
-      setError(err.message || "Error processing audio.");
-    } finally {
-      setIsLoading(false);
-    }
+    const time = new Date().toLocaleTimeString('vi-VN', { hour12: false }).replace(/:/g, '-');
+    queue.add([new File([blob], `ghi-am-${time}.webm`, { type: 'audio/webm' })]);
   };
 
   const copyToClipboard = () => {
@@ -63,7 +40,15 @@ const AudioToText: React.FC<Props> = ({ lang }) => {
     }
   };
 
-  const activeSource = file || recordedBlob;
+  const downloadWord = (name: string, list: QueueItem[]) => {
+    const body = list
+      .map(i => `<h2>${escapeHtml(i.file.name)}</h2><p>${escapeHtml(i.text).replace(/\n/g, '<br>')}</p>`)
+      .join('');
+    downloadFile(`${name}.doc`, wrapOfficeHtml(body), 'application/msword');
+  };
+
+  const downloadAllText = () =>
+    downloadFile('tat-ca.txt', done.map(i => `=== ${i.file.name} ===\n\n${i.text}`).join('\n\n'), 'text/plain');
 
   return (
     <div className="space-y-12 animate-fade-in max-w-screen-xl mx-auto">
@@ -71,30 +56,24 @@ const AudioToText: React.FC<Props> = ({ lang }) => {
         {/* Input Area */}
         <div className="space-y-8">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-            <div className={`card-premium p-8 rounded-3xl ${file ? 'ring-2 ring-primary-900' : ''}`}>
+            <div className="card-premium p-8 rounded-3xl">
               <div className="flex items-center gap-3 mb-6">
                 <Upload size={22} className="text-primary-900 dark:text-primary-400" />
                 <h3 className="font-bold text-gray-900 dark:text-white uppercase text-sm tracking-widest">{t.labels.uploadFile}</h3>
               </div>
-              <label className="relative block h-44 border-2 border-dashed border-gray-200 dark:border-gray-700 rounded-3xl hover:bg-primary-50/30 dark:hover:bg-primary-900/10 hover:border-primary-300 transition-all cursor-pointer">
-                <input type="file" accept="audio/*" onChange={handleFileChange} className="sr-only" />
-                <div className="flex flex-col items-center justify-center h-full text-center p-6">
-                  {file ? (
-                    <div className="flex flex-col items-center animate-fade-in">
-                      <FileAudio size={40} className="text-primary-900 dark:text-primary-400 mb-3" />
-                      <span className="text-sm font-bold text-gray-700 dark:text-gray-300 truncate max-w-[160px]">{file.name}</span>
-                    </div>
-                  ) : (
-                    <>
-                      <FileAudio size={28} className="text-gray-300 dark:text-gray-600 mb-3" />
-                      <span className="text-xs font-bold text-gray-400 dark:text-gray-500 uppercase leading-relaxed text-center px-4">{t.labels.uploadArea}</span>
-                    </>
-                  )}
+              <FileDrop
+                accept="audio/*,video/*,.m4a,.mp3,.wav,.aac,.ogg,.flac,.webm,.mp4"
+                onFiles={queue.add}
+                className="h-44 border-2 border-dashed border-gray-200 dark:border-gray-700 rounded-3xl hover:bg-primary-50/30 dark:hover:bg-primary-900/10 hover:border-primary-300 transition-all"
+              >
+                <div className="flex flex-col items-center justify-center h-full text-center p-4">
+                  <FileAudio size={28} className="text-gray-400 dark:text-gray-600 mb-3" />
+                  <span className="text-xs font-bold text-gray-500 uppercase leading-relaxed">{t.labels.multiHint}</span>
                 </div>
-              </label>
+              </FileDrop>
             </div>
 
-            <div className={`card-premium p-8 rounded-3xl ${recordedBlob ? 'ring-2 ring-primary-900' : ''}`}>
+            <div className="card-premium p-8 rounded-3xl">
               <div className="flex items-center gap-3 mb-6">
                 <Mic2 size={22} className="text-red-700 dark:text-red-500" />
                 <h3 className="font-bold text-gray-900 dark:text-white uppercase text-sm tracking-widest">{t.labels.recordLive}</h3>
@@ -103,63 +82,86 @@ const AudioToText: React.FC<Props> = ({ lang }) => {
             </div>
           </div>
 
-          <button 
-            onClick={handleTranscribe} 
-            disabled={!activeSource || isLoading}
-            className={`w-full h-20 rounded-3xl text-xl font-black shadow-xl shadow-primary-900/10 transition-all active:scale-95 flex items-center justify-center gap-4 ${
-              !activeSource || isLoading 
-                ? 'bg-gray-200 dark:bg-gray-800 text-gray-400 dark:text-gray-600 cursor-not-allowed' 
-                : 'bg-primary-900 text-white hover:bg-primary-800'
-            }`}
-          >
-            {isLoading ? (
-               <div className="flex items-center gap-3">
-                 <div className="w-5 h-5 border-2 border-white/20 border-t-white rounded-full animate-spin"></div>
-                 <span>PROCESSING...</span>
-               </div>
-            ) : (
-              <>
-                <Sparkles size={24} />
-                <span>{t.labels.startBtn.toUpperCase()}</span>
-              </>
-            )}
-          </button>
+          <QueueList
+            items={queue.items}
+            labels={t.labels}
+            selectedId={selected?.id}
+            onSelect={setSelectedId}
+            onDownload={item => downloadFile(`${baseName(item.file.name)}.txt`, item.text, 'text/plain')}
+            onRetry={queue.retry}
+            onRemove={queue.remove}
+          />
+
+          {queue.isRunning ? (
+            <button
+              onClick={queue.cancel}
+              className="w-full h-20 rounded-3xl text-xl font-black bg-red-700 hover:bg-red-800 text-white flex items-center justify-center gap-4 transition-all"
+            >
+              <Square size={22} />
+              <span>{t.labels.cancelBtn.toUpperCase()} ({done.length}/{queue.items.length})</span>
+            </button>
+          ) : (
+            <button
+              onClick={() => { setSelectedId(undefined); queue.run(); }}
+              disabled={!hasWaiting}
+              className={`w-full h-20 rounded-3xl text-xl font-black shadow-xl shadow-primary-900/10 transition-all active:scale-95 flex items-center justify-center gap-4 ${
+                !hasWaiting
+                  ? 'bg-gray-200 dark:bg-gray-800 text-gray-400 dark:text-gray-600 cursor-not-allowed'
+                  : 'bg-primary-900 text-white hover:bg-primary-800'
+              }`}
+            >
+              <Sparkles size={24} />
+              <span>{t.labels.startBtn.toUpperCase()}</span>
+            </button>
+          )}
+
+          {done.length > 1 && (
+            <div className="flex gap-3">
+              <button onClick={downloadAllText} className="flex-1 card-premium rounded-2xl py-3 text-xs font-black uppercase">
+                {t.labels.downloadAll} (.txt)
+              </button>
+              <button onClick={() => downloadWord('tat-ca', done)} className="flex-1 card-premium rounded-2xl py-3 text-xs font-black uppercase">
+                {t.labels.downloadAll} (.doc)
+              </button>
+            </div>
+          )}
 
           <p className="text-[11px] text-gray-400 dark:text-gray-500 font-medium leading-relaxed px-4 text-center italic">
             {t.labels.recordingNote}
           </p>
-
-          {error && (
-            <div className="bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-400 p-6 rounded-3xl flex items-center gap-5 border border-red-100 dark:border-red-900/30 animate-fade-in">
-              <AlertCircle size={24} />
-              <p className="text-base font-bold">{error}</p>
-            </div>
-          )}
         </div>
 
         {/* Transcription Output Area */}
         <div className="card-premium rounded-[2.5rem] overflow-hidden flex flex-col h-[600px]">
-          <div className="bg-gray-50/50 dark:bg-gray-800/50 px-10 py-7 border-b border-gray-200 dark:border-gray-700 flex justify-between items-center backdrop-blur-sm">
-            <h3 className="font-black text-gray-900 dark:text-white uppercase tracking-widest text-xs flex items-center gap-3">
-              <Wand2 size={18} className="text-primary-900 dark:text-primary-400" />
-              {t.labels.transcriptionResult}
+          <div className="bg-gray-50/50 dark:bg-gray-800/50 px-10 py-7 border-b border-gray-200 dark:border-gray-700 flex justify-between items-center gap-3 backdrop-blur-sm">
+            <h3 className="font-black text-gray-900 dark:text-white uppercase tracking-widest text-xs flex items-center gap-3 min-w-0">
+              <Wand2 size={18} className="shrink-0 text-primary-900 dark:text-primary-400" />
+              <span className="truncate">{selected ? selected.file.name : t.labels.transcriptionResult}</span>
             </h3>
-            {transcript && (
-              <button 
-                onClick={copyToClipboard}
-                className={`px-6 py-2.5 rounded-2xl transition-all flex items-center gap-2.5 text-xs font-black shadow-md ${
-                  copied ? 'bg-primary-900 text-white shadow-primary-200' : 'bg-white dark:bg-gray-800 text-primary-900 dark:text-primary-400 border border-primary-200 dark:border-primary-800 hover:bg-primary-50 dark:hover:bg-primary-900/10'
-                }`}
-              >
-                {copied ? <Check size={16} /> : <Copy size={16} />}
-                {copied ? 'COPIED' : t.labels.copyBtn.toUpperCase()}
-              </button>
+            {transcript && selected && (
+              <div className="flex gap-2 shrink-0">
+                <button
+                  onClick={() => downloadWord(baseName(selected.file.name), [selected])}
+                  className="px-4 py-2.5 rounded-2xl flex items-center gap-2 text-xs font-black border border-primary-200 dark:border-primary-800 text-primary-900 dark:text-primary-400"
+                >
+                  <Download size={16} /> WORD
+                </button>
+                <button
+                  onClick={copyToClipboard}
+                  className={`px-6 py-2.5 rounded-2xl transition-all flex items-center gap-2.5 text-xs font-black shadow-md ${
+                    copied ? 'bg-primary-900 text-white shadow-primary-200' : 'bg-white dark:bg-gray-800 text-primary-900 dark:text-primary-400 border border-primary-200 dark:border-primary-800 hover:bg-primary-50 dark:hover:bg-primary-900/10'
+                  }`}
+                >
+                  {copied ? <Check size={16} /> : <Copy size={16} />}
+                  {copied ? 'COPIED' : t.labels.copyBtn.toUpperCase()}
+                </button>
+              </div>
             )}
           </div>
           <div className="p-10 flex-grow">
-            <textarea 
-              readOnly 
-              value={transcript} 
+            <textarea
+              readOnly
+              value={transcript}
               className="w-full h-full p-0 border-0 focus:ring-0 text-gray-800 dark:text-gray-200 leading-relaxed resize-none bg-transparent text-xl md:text-2xl font-medium placeholder-gray-300 dark:placeholder-gray-700 custom-scrollbar"
               placeholder={t.labels.placeholderSTT}
             />
