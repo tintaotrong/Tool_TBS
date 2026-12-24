@@ -56,11 +56,15 @@ export const useFileQueue = (
       currentIdRef.current = id;
       patch(id, { status: 'uploading', text: '', truncated: false, error: undefined, tag: current.tag });
       try {
-        const result = await current.process(file, {
+        // The SDK can take a long time to honour an abort, so stop waiting immediately
+        // and ignore anything the abandoned request reports later
+        const aborted = new Promise<never>((_, reject) =>
+          controller.signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true }));
+        const result = await Promise.race([aborted, current.process(file, {
           signal: controller.signal,
-          onStage: status => patch(id, { status }),
-          onText: text => patch(id, { text }),
-        });
+          onStage: status => { if (!controller.signal.aborted) patch(id, { status }); },
+          onText: text => { if (!controller.signal.aborted) patch(id, { text }); },
+        })]);
         patch(id, { status: 'done', text: result.text, truncated: result.truncated });
       } catch (error) {
         if (controller.signal.aborted || isAbort(error)) {
